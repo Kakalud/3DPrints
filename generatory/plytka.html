@@ -9,7 +9,6 @@
     
     <script src="../assets/three/three.min.js"></script>
     <script src="../assets/three/OrbitControls.js"></script>
-    <script src="../assets/three/STLExporter.js"></script>
 </head>
 <body>
 
@@ -43,9 +42,7 @@
                 </div>
             </div>
             
-            <div class="warning-box">
-                <strong>Ważne:</strong> Otwory nie powinny na siebie nachodzić. Zbyt duża faza krawędzi (Bevel) na stykających się otworach może wygenerować artefakty geometrii.
-            </div>
+            <p class="warning-box" id="hole-warning" role="status" hidden></p>
 
             <div class="section-title">Parametry Płytki (Bazy)</div>
             <div class="card">
@@ -61,7 +58,7 @@
                 <div class="card-row" style="margin-top: 10px;"><span>Zaokrąglenie rogów (Promień)</span><span id="val-pRad" class="val">10.0 mm</span></div>
                 <input type="range" id="param-pRad" min="0" max="100" step="1" value="10">
 
-                <div class="card-row" style="margin-top: 10px;"><span>Faza krawędzi 3D (Bevel)</span><span id="val-pBev" class="val">1.0 mm</span></div>
+                <div class="card-row" style="margin-top: 10px;"><span>Ścięcie krawędzi (faza)</span><span id="val-pBev" class="val">1.0 mm</span></div>
                 <input type="range" id="param-pBev" min="0" max="10" step="0.2" value="1.0">
             </div>
 
@@ -76,10 +73,10 @@
             </button>
 
             <div class="action-bar">
-                <button class="export-btn" onclick="exportSTL()">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                    Pobierz plik STL
-                </button>
+                <div class="button-group">
+                    <button class="export-btn" id="btn-stl" type="button">Pobierz plik STL</button>
+                    <button class="json-btn" id="btn-3mf" type="button">Projekt Bambu Studio</button>
+                </div>
             </div>
         </div>
     </main>
@@ -336,6 +333,34 @@ function createRoundedRect(shape, width, length, radius) {
     }
 }
 
+// Ostrzega, gdy między otworami albo przy krawędzi zostaje za mało materiału
+function checkHoles(holes, W, L, Rad, Bev) {
+    const MIN = 3; // mm materiału potrzebne, żeby brzeg otworu nie pękał
+    const between = (a, b) => {
+        const dx = Math.abs(a.x - b.x), dy = Math.abs(a.y - b.y);
+        if (a.round && b.round) return Math.hypot(dx, dy) - a.hw - b.hw;
+        const gx = Math.max(0, dx - (a.round ? 0 : a.hw) - (b.round ? 0 : b.hw));
+        const gy = Math.max(0, dy - (a.round ? 0 : a.hh) - (b.round ? 0 : b.hh));
+        return Math.hypot(gx, gy) - (a.round ? a.hw : 0) - (b.round ? b.hw : 0);
+    };
+    let gap = Infinity, edge = Infinity;
+    holes.forEach((a, i) => {
+        edge = Math.min(edge, W / 2 - Math.abs(a.x) - a.hw, L / 2 - Math.abs(a.y) - a.hh);
+        // Zaokrąglony róg płytki
+        const cx = Math.abs(a.x) + (a.round ? 0 : a.hw) - (W / 2 - Rad);
+        const cy = Math.abs(a.y) + (a.round ? 0 : a.hh) - (L / 2 - Rad);
+        if (cx > 0 && cy > 0) edge = Math.min(edge, Rad - Math.hypot(cx, cy) - (a.round ? a.hw : 0));
+        for (let j = 0; j < i; j++) gap = Math.min(gap, between(a, holes[j]));
+    });
+    let text = '';
+    if (edge < Bev) text = '<strong>Otwór wychodzi poza płytkę.</strong> Plik będzie uszkodzony. Odsuń otwór od krawędzi.';
+    else if (gap < 2 * Bev) text = '<strong>Otwory nachodzą na siebie.</strong> Plik będzie uszkodzony. Zwiększ odstęp albo zmniejsz otwory.';
+    else if (Math.min(gap, edge) < MIN) text = `<strong>Mało materiału przy otworze: ${Math.min(gap, edge).toFixed(1)} mm.</strong> Zostaw co najmniej ${MIN} mm, żeby płytka tam nie pękła.`;
+    const box = document.getElementById('hole-warning');
+    if (box.innerHTML !== text) box.innerHTML = text;
+    box.hidden = !text;
+}
+
 function updateModel() {
     if (mainGroup) scene.remove(mainGroup);
     mainGroup = new THREE.Group();
@@ -363,6 +388,7 @@ function updateModel() {
     createRoundedRect(baseShape, W, L, Rad);
 
     const plugsGroup = new THREE.Group();
+    const allHoles = [];
 
     holeGroups.forEach(hg => {
         let coords = [];
@@ -384,6 +410,11 @@ function updateModel() {
         }
 
         if (hg.depth <= 0.1) return;
+        coords.forEach(p => allHoles.push({
+            x: p.x, y: p.y, round: hg.shape === 'round',
+            hw: (hg.shape === 'round' ? hg.d : hg.w) / 2,
+            hh: (hg.shape === 'round' ? hg.d : hg.h) / 2
+        }));
 
         coords.forEach(pos => {
             const holePath = new THREE.Path();
@@ -426,6 +457,8 @@ function updateModel() {
         });
     });
 
+    checkHoles(allHoles, W, L, Rad, Bev);
+
     const bevelOn = Bev > 0.01;
     const actualDepth = bevelOn ? Math.max(0.1, T - Bev * 2) : T;
     
@@ -459,28 +492,9 @@ function animate() {
     renderer.render(scene, camera);
 }
 
-function exportSTL() {
-    if (!mainGroup) return;
-    const exporter = new THREE.STLExporter();
-    const stlString = exporter.parse(mainGroup); 
-
-    const blob = new Blob([stlString], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    
-    link.style.display = 'none';
-    link.href = url;
-    
-    const w = parseFloat(plate.w.value);
-    const l = parseFloat(plate.l.value);
-    link.download = `Plytka_${w}x${l}mm_Otwory.stl`;
-    
-    document.body.appendChild(link);
-    link.click();
-    
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-}
+window.getModel = function () {
+    return { triangles: ModelFile.fromGroup(mainGroup), name: `Plytka_${plate.w.value}x${plate.l.value}mm` };
+};
 
 // Startujemy najpierw 3D, potem wstrzykujemy UI
 window.onload = () => {
@@ -488,6 +502,11 @@ window.onload = () => {
     initUI();
 };
 </script>
+<script>
+// Zalecane ustawienia druku: trafiają na stronę i do pliku 3MF
+window.PRINT = { walls: 4, infill: 30, why: 'Dodatkowe ściany wzmacniają też brzegi otworów na śruby.' };
+</script>
+<script src="../assets/model-file.js"></script>
 <script src="../assets/generator.js"></script>
 </body>
 </html>

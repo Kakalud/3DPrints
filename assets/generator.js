@@ -45,21 +45,38 @@
   // Grupy otworów i punkty profilu są dorysowywane w trakcie pracy
   new MutationObserver(() => enhance(sidebar)).observe(sidebar, { childList: true, subtree: true });
 
+  const print = window.PRINT;
   const bar = sidebar.querySelector('.action-bar');
   bar.insertAdjacentHTML('beforebegin', `
     <section class="next-steps">
-      <h2>Co dalej z plikiem?</h2>
-      <ol>
-        <li>Pobierz plik STL. Znajdziesz go w folderze Pobrane.</li>
-        <li>Otwórz go w programie do drukarki, np. Bambu Studio.</li>
-        <li>Potnij model na warstwy i wyślij do druku.</li>
-      </ol>
+      <h2>Żeby wydruk był mocny</h2>
+      <p>Plik STL to tylko kształt. Ściany i wypełnienie ustawia program do drukarki, dlatego wpisz w nim:</p>
+      <ul>
+        <li><b>${print.walls} ścian</b> (Wall loops). ${print.why}</li>
+        <li><b>${print.infill}% wypełnienia</b>, wzór Gyroid.</li>
+        <li><b>Nie obracaj modelu.</b> Jest już ułożony tak, żeby druk był mocny.</li>
+        <li><b>PETG</b> do garażu, na słońce i pod stały ciężar. PLA wystarczy w chłodnym pomieszczeniu.</li>
+      </ul>
+      <p>Przycisk „Projekt Bambu Studio” pobiera plik 3MF, w którym ściany i wypełnienie są już wpisane. Jest przygotowany dla drukarki Bambu Lab A1. Filament wybierz samodzielnie.</p>
     </section>`);
   const saved = document.createElement('p');
   saved.className = 'saved';
   saved.setAttribute('role', 'status');
   bar.append(saved);
-  bar.querySelector('.export-btn').addEventListener('click', () => {
-    saved.textContent = 'Plik zapisany. Szukaj go w folderze Pobrane.';
+
+  // Każdy generator udostępnia window.getModel() → { triangles, name }
+  document.getElementById('btn-stl').addEventListener('click', () => {
+    const model = window.getModel();
+    ModelFile.saveStl(model.triangles, model.name);
+    saved.textContent = `Zapisano w folderze Pobrane. W programie ustaw ${print.walls} ścian i ${print.infill}% wypełnienia.`;
+  });
+  document.getElementById('btn-3mf').addEventListener('click', async () => {
+    const model = window.getModel();
+    try {
+      await ModelFile.save3mf(model.triangles, model.name, print);
+      saved.textContent = 'Zapisano w folderze Pobrane. Otwórz plik w Bambu Studio.';
+    } catch (err) {
+      saved.textContent = 'Nie udało się przygotować projektu. Pobierz plik STL.';
+    }
   });
 })();

@@ -13,8 +13,13 @@ Strona z projektami do druku 3D: https://kakalud.github.io/3DPrints/
 
 ## Jak dodać projekt
 
-1. Skopiuj `generatory/plytka.html` pod nową nazwą i zmień model oraz suwaki. Wygląd, przyciski − / + i podpisy dla czytników ekranu dołączą się same.
+1. Skopiuj `generatory/plytka.html` pod nową nazwą i zmień model oraz suwaki. Wygląd, przyciski − / +, podpisy i zapis plików dołączą się same. Strona musi mieć `window.getModel()`, które zwraca `{ triangles, name }`, oraz `window.PRINT` z zalecaną liczbą ścian i wypełnieniem.
 2. Zapisz obrazek 960 × 540 w `assets/obrazy/`.
 3. W `index.html` skopiuj jeden element `<li>` i zmień link, obrazek i opis.
 
 Zmieniasz nazwę lub miejsce strony? Dopisz stary adres w `404.html`.
+
+## Pliki do druku
+
+- **STL** zawiera tylko kształt. Ściany i wypełnienie ustawia się w programie do drukarki.
+- **3MF** („Projekt Bambu Studio”) zawiera też ustawienia druku. Bazą jest `assets/bambu-a1.json`, czyli profil drukarki Bambu Lab A1 z dyszą 0,4 mm.
