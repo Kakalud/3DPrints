@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wieszak na narzędzia – 3D Studio</title>
+    <link rel="stylesheet" href="../assets/style.css">
+    <link rel="stylesheet" href="../assets/generator.css">
+    
+    <script src="../assets/three/three.min.js"></script>
+    <script src="../assets/three/OrbitControls.js"></script>
+</head>
+<body>
+
+    <header class="topbar">
+        <a class="back" href="../index.html"><span aria-hidden="true">←</span> Wszystkie projekty</a>
+        <h1>Wieszak na narzędzia</h1>
+    </header>
+
+    <main class="app-layout">
+        <div class="sidebar">
+
+            <div class="telemetry">
+                <div class="telemetry-item full">
+                    <span class="telemetry-label">Szacowany bezpieczny udźwig jednego kołka</span>
+                    <span class="telemetry-value" id="info-load"></span>
+                    <span class="hint-text" id="info-load-note"></span>
+                </div>
+                <div class="telemetry-item">
+                    <span class="telemetry-label">Głębokość</span>
+                    <span class="telemetry-value" id="info-d"></span>
+                </div>
+                <div class="telemetry-item">
+                    <span class="telemetry-label">Wysokość</span>
+                    <span class="telemetry-value" id="info-h"></span>
+                </div>
+            </div>
+            <p class="warning-box" id="warning" role="status" hidden></p>
+
+            <p class="hint-text">Stopka leży na półce, ściana zwisa przed jej krawędzią, a kołki wystają do przodu. Szara półka jest tylko w podglądzie.</p>
+
+            <div class="section-title">Kołki</div>
+            <div class="card">
+                <div class="card-row"><span>Liczba kołków</span><span id="val-N" class="val"></span></div>
+                <input type="range" id="param-N" min="1" max="20" step="1" value="5">
+
+                <div class="card-row"><span>Rozstaw między środkami</span><span id="val-space" class="val"></span></div>
+                <input type="range" id="param-space" min="15" max="150" step="1" value="45">
+
+                <div class="card-row"><span>Długość kołka</span><span id="val-cylL" class="val"></span></div>
+                <input type="range" id="param-cylL" min="10" max="200" step="1" value="100">
+
+                <div class="card-row"><span>Średnica kołka</span><span id="val-cylD" class="val"></span></div>
+                <input type="range" id="param-cylD" min="6" max="30" step="0.5" value="12">
+                <span class="hint-text">Najmocniej wpływa na udźwig: kołek 12 mm unosi ponad 3 razy więcej niż 8 mm.</span>
+
+                <div class="card-row"><span>Żebro pod kołkiem</span><span id="val-rib" class="val"></span></div>
+                <input type="range" id="param-rib" min="0" max="100" step="1" value="30">
+                <span class="hint-text">Podpiera kołek przy ścianie, czyli tam, gdzie najłatwiej pęka. Uchwyt narzędzia zawiśnie dalej, za żebrem.</span>
+            </div>
+
+            <div class="section-title">Kątownik na półkę</div>
+            <div class="card">
+                <div class="card-row"><span>Długość kątownika</span><span id="val-L" class="val"></span></div>
+                <input type="range" id="param-L" min="50" max="500" step="1" value="240">
+
+                <div class="card-row"><span>Wysokość ściany (przed półką)</span><span id="val-W2" class="val"></span></div>
+                <input type="range" id="param-W2" min="30" max="150" step="1" value="50">
+
+                <div class="card-row"><span>Głębokość stopki (na półce)</span><span id="val-W1" class="val"></span></div>
+                <input type="range" id="param-W1" min="15" max="100" step="1" value="34">
+
+                <div class="card-row"><span>Grubość ścianek</span><span id="val-T" class="val"></span></div>
+                <input type="range" id="param-T" min="2" max="15" step="0.5" value="5">
+            </div>
+
+            <div class="section-title">Mocowanie</div>
+            <div class="card">
+                <div class="card-row"><span>Otwory na wkręty</span></div>
+                <select id="param-screw">
+                    <option value="foot">W stopce (od góry w półkę)</option>
+                    <option value="wall">W ścianie (w krawędź półki)</option>
+                    <option value="none">Bez otworów</option>
+                </select>
+                <div class="card-row"><span>Średnica otworu</span><span id="val-screwD" class="val"></span></div>
+                <input type="range" id="param-screwD" min="3" max="8" step="0.5" value="4.5">
+                <span class="hint-text">Przykręć wieszak do półki. Bez wkrętów ciężar na kołkach może podnieść stopkę.</span>
+            </div>
+
+            <div class="action-bar">
+                <div class="button-group">
+                    <button class="export-btn" id="btn-stl" type="button">Pobierz plik STL</button>
+                    <button class="json-btn" id="btn-3mf" type="button">Projekt Bambu Studio</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="preview-area">
+            <div class="canvas-wrapper">
+                <canvas id="canvas" role="img" aria-label="Podgląd: Wieszak na narzędzia"></canvas>
+            </div>
+        </div>
+    </main>
+
+<script>
+let scene, camera, renderer, controls, mainGroup, shelf;
+
+const ui = {};
+['L', 'W1', 'W2', 'T', 'N', 'space', 'cylL', 'cylD', 'rib', 'screw', 'screwD'].forEach(key => {
+    ui[key] = document.getElementById('param-' + key);
+});
+
+function initUI() {
+    Object.values(ui).forEach(el => el.addEventListener('input', updateModel));
+}
+
+function init3D() {
+    const container = document.querySelector('.canvas-wrapper');
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x1c2829);
+
+    camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 2000);
+    // Kamera ustawiona tak, aby ładnie patrzeć na stojący detal
+    camera.position.set(-190, 190, -330);
+
+    renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('canvas'), antialias: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+
+    controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.target.set(0, 20, -20);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+    
+    const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.7);
+    dirLight1.position.set(-100, 300, -200).normalize();
+    scene.add(dirLight1);
+    
+    const dirLight2 = new THREE.DirectionalLight(0xffffff, 0.4);
+    dirLight2.position.set(200, -50, 200).normalize();
+    scene.add(dirLight2);
+
+    window.addEventListener('resize', () => {
+        camera.aspect = container.clientWidth / container.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(container.clientWidth, container.clientHeight);
+    });
+
+    updateModel();
+    animate();
+}
+
+const PEG_FLAT = 0.35; // kołek jest ścięty od góry na wysokości 0,35 średnicy nad osią
+
+// Przekrój kołka: koło ścięte od góry. Płaska góra leży na stole drukarki,
+// a boki zaczynają się pod kątem 45°, więc druk nie potrzebuje podpór.
+function pegOutline(d) {
+    const from = Math.asin(PEG_FLAT * 2);
+    const points = [];
+    for (let i = 0; i <= 48; i++) {
+        const a = Math.PI - from + (Math.PI + 2 * from) * i / 48;
+        points.push(new THREE.Vector2(Math.cos(a) * d / 2, Math.sin(a) * d / 2));
+    }
+    return points;
+}
+
+// Wskaźnik wytrzymałości przekroju na zginanie [mm³], liczony z wielokąta
+function sectionModulus(points) {
+    let area = 0, first = 0, second = 0;
+    points.forEach((p, i) => {
+        const q = points[(i + 1) % points.length];
+        const cross = p.x * q.y - q.x * p.y;
+        area += cross / 2;
+        first += cross * (p.y + q.y) / 6;
+        second += cross * (p.y * p.y + p.y * q.y + q.y * q.y) / 12;
+    });
+    const center = first / area;
+    const inertia = second - area * center * center;
+    const far = Math.max(...points.map(p => Math.abs(p.y - center)));
+    return inertia / far;
+}
+
+// Dopuszczalne naprężenie przy stałym obciążeniu [MPa]. Druk z PETG pęka wzdłuż warstw przy ok. 31 MPa;
+// zapas ponad 4x obejmuje pełzanie, niepełne wypełnienie i różnice między drukarkami.
+const SAFE_STRESS = 7;
+
+function updateModel() {
+    if (mainGroup) scene.remove(mainGroup);
+    mainGroup = new THREE.Group();
+    scene.add(mainGroup);
+
+    ui.rib.max = Math.floor(parseFloat(ui.cylL.value) * 0.8);
+
+    const num = key => parseFloat(ui[key].value);
+    const L = num('L'), W1 = num('W1'), W2 = num('W2'), T = num('T');
+    const N = num('N'), spacing = num('space'), cylL = num('cylL'), cylD = num('cylD');
+    const screwD = num('screwD'), screw = ui.screw.value;
+    Object.keys(ui).forEach(key => {
+        const label = document.getElementById('val-' + key);
+        if (label) label.textContent = key === 'N' ? N : num(key).toFixed(1).replace('.', ',') + ' mm';
+    });
+
+    const mat = new THREE.MeshStandardMaterial({ color: 0xf08a3c, roughness: 0.6, metalness: 0.1 });
+    const extrude = (points, depth, holes) => {
+        const shape = new THREE.Shape(points.map(p => new THREE.Vector2(p[0], p[1])));
+        (holes || []).forEach(h => {
+            const path = new THREE.Path();
+            path.absarc(h[0], h[1], screwD / 2, 0, Math.PI * 2, true);
+            shape.holes.push(path);
+        });
+        return new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 24 });
+    };
+    const add = geometry => { const mesh = new THREE.Mesh(geometry, mat); mainGroup.add(mesh); return mesh; };
+    const ribT = Math.max(3, Math.min(T, cylD * 0.6));
+
+    const pegX = [];
+    for (let i = 0; i < N; i++) pegX.push((i - (N - 1) / 2) * spacing);
+    const pegDrop = cylD * (0.5 + PEG_FLAT); // ile kołek schodzi poniżej górnej krawędzi
+
+    // Wkręty wypadają w połowie odległości między żebrami, żeby zmieścił się śrubokręt
+    const gaps = N > 1 ? [(pegX[0] + pegX[1]) / 2, (pegX[N - 2] + pegX[N - 1]) / 2] : [-L / 4, L / 4];
+    if (N > 5) gaps.push(pegX[Math.floor(N / 2)] - spacing / 2);
+    const screwX = [...new Set(gaps)];
+
+    // Oś X: długość, Y: wysokość, Z: głębokość. Stopka leży na półce (góra, od 0 do W1),
+    // ściana zwisa przed krawędzią półki (od 0 do T), kołki wystają do przodu (Z < 0).
+    // Z tyłu są tylko te dwie płaszczyzny, żeby kątownik dobrze przylegał do półki.
+    const screwY = Math.max(W2 / 2, W2 - T - 9); // środek krawędzi półki o grubości 18 mm
+    add(extrude([[-L / 2, 0], [L / 2, 0], [L / 2, W2], [-L / 2, W2]], T,
+        screw === 'wall' ? screwX.map(x => [x, screwY]) : []));
+    const foot = extrude([[-L / 2, 0], [L / 2, 0], [L / 2, W1], [-L / 2, W1]], T,
+        screw === 'foot' ? screwX.map(x => [x, (T + W1) / 2]) : []);
+    foot.rotateX(Math.PI / 2);
+    foot.translate(0, W2, 0);
+    add(foot);
+
+    // Kołek i trójkątne żebro pod nim. Góra kołka jest równo z górą stopki.
+    const outline = pegOutline(cylD);
+    const peg = extrude(outline.map(p => [p.x, p.y]), cylL + T);
+    const rib = num('rib');
+    const pegAxis = W2 - PEG_FLAT * cylD;
+    const low = W2 - pegDrop;
+    const ribH = Math.min(rib, low);
+    pegX.forEach(x => {
+        add(peg).position.set(x, pegAxis, -cylL);
+        if (rib > 0) {
+            const g = extrude([[T / 2, low - ribH], [T / 2, pegAxis], [-rib, pegAxis], [-rib, low], [0, low - ribH]], ribT);
+            g.rotateY(-Math.PI / 2);
+            g.translate(x + ribT / 2, 0, 0);
+            add(g);
+        }
+    });
+
+    // Półka tylko w podglądzie, nie trafia do pliku
+    if (shelf) scene.remove(shelf);
+    const shelfT = Math.min(18, W2 - T), shelfD = W1 + 50;
+    shelf = new THREE.Mesh(new THREE.BoxGeometry(L + 60, shelfT, shelfD),
+        new THREE.MeshStandardMaterial({ color: 0xb9c6c4, transparent: true, opacity: 0.35, depthWrite: false }));
+    shelf.position.set(0, W2 - T - shelfT / 2, T + shelfD / 2);
+    scene.add(shelf);
+
+    // Udźwig: ciężar na samym końcu, najsłabszy jest kołek tuż za żebrem
+    const load = SAFE_STRESS * sectionModulus(outline) / (cylL - rib) / 9.81;
+    document.getElementById('info-load').textContent = 'ok. ' + load.toFixed(1).replace('.', ',') + ' kg na końcu kołka';
+    document.getElementById('info-load-note').textContent = 'Dotyczy druku z pliku z tej strony, z zalecanymi ustawieniami. To obliczenie, a nie test, więc sprawdź pierwszy wydruk.';
+    document.getElementById('info-d').textContent = (W1 + cylL).toFixed(0) + ' mm';
+    document.getElementById('info-h').textContent = W2.toFixed(0) + ' mm';
+
+    let text = '';
+    if ((N - 1) * spacing + cylD > L) text = '<strong>Kołki wystają poza kątownik.</strong> Zmniejsz ich liczbę lub rozstaw albo wydłuż kątownik.';
+    else if (N > 1 && spacing < cylD + 3) text = '<strong>Kołki są za blisko siebie.</strong> Zwiększ rozstaw.';
+    else if (pegDrop > W2) text = '<strong>Kołek jest za gruby do tej ściany.</strong> Zwiększ wysokość ściany.';
+    else if (L > 256) text = '<strong>Kątownik jest dłuższy niż stół Bambu Lab A1 (256 mm).</strong> Skróć go albo wydrukuj dwa krótsze.';
+    const box = document.getElementById('warning');
+    if (box.innerHTML !== text) box.innerHTML = text;
+    box.hidden = !text;
+}
+
+function animate() {
+    requestAnimationFrame(animate);
+    controls.update();
+    renderer.render(scene, camera);
+}
+
+window.getModel = function () {
+    // Do druku model leży górą na stole: stopka i kołki dotykają stołu na całej długości,
+    // warstwy biegną wzdłuż kołków, a podpory są zbędne
+    mainGroup.rotation.x = -Math.PI / 2;
+    mainGroup.position.z = parseFloat(ui.W2.value);
+    const triangles = ModelFile.fromGroup(mainGroup);
+    mainGroup.rotation.x = 0;
+    mainGroup.position.z = 0;
+    return { triangles, name: `Wieszak_${ui.N.value}_kolkow` };
+};
+
+window.onload = () => {
+    initUI();
+    init3D();
+};
+</script>
+<script>
+// Zalecane ustawienia druku: trafiają na stronę i do pliku 3MF
+window.PRINT = { walls: 6, infill: 30, why: 'Kołek o średnicy 12 mm ma wtedy ponad 2,5 mm pełnego tworzywa dookoła.' };
+</script>
+<script src="../assets/model-file.js"></script>
+<script src="../assets/generator.js"></script>
+</body>
+</html>

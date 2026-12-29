@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nie ma takiej strony – 3D Studio</title>
+    <script>
+        // Stare adresy prowadzą do nowych, żeby wysłane wcześniej linki nadal działały
+        var base = '/3DPrints/';
+        var moved = {
+            'rura3D_v1.0.html': 'generatory/rura.html',
+            'Wieszak_gemini-code-1791185632294.html': 'generatory/wieszak.html',
+            'plytka_gemini-code-1791792096077.html': 'generatory/plytka.html',
+            'pica_gemini-code-1791177516427.html': 'generatory/szyna.html',
+            'viewer3d.html': 'podglad.html'
+        };
+        var target = moved[location.pathname.split('/').pop()];
+        if (target) location.replace(base + target);
+    </script>
+    <link rel="stylesheet" href="/3DPrints/assets/style.css">
+</head>
+<body>
+<main class="home">
+    <h1>Nie ma takiej strony</h1>
+    <p class="lead">Adres mógł się zmienić. Wszystkie projekty znajdziesz na stronie głównej.</p>
+    <p style="margin-top: 24px"><a class="button" href="/3DPrints/">Przejdź do projektów</a></p>
+</main>
+</body>
+</html>
