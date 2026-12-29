@@ -5,10 +5,11 @@ Strona z projektami do druku 3D: https://kakalud.github.io/3DPrints/
 | Miejsce | Co tam jest |
 | --- | --- |
 | `index.html` | strona główna z kartami projektów |
-| `generatory/` | jeden plik na projekt: wieszak, płytka, rura, szyna |
+| `generatory/` | jeden plik na projekt: wieszak, płytka, rura, szyna, przekładnia |
 | `podglad.html` | podgląd własnego pliku STL |
 | `modele/` | gotowe pliki STL, które same pojawiają się w podglądzie |
 | `assets/` | wspólny wygląd, obrazki i biblioteka three.js |
+| `assets/zebatki.js` | obliczenia kół zębatych dla `generatory/przekladnia.html` |
 | `404.html` | przekierowania ze starych adresów |
 
 ## Jak dodać projekt
