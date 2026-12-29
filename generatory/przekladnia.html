@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Koła zębate i przekładnie – 3D Studio</title>
+    <link rel="stylesheet" href="../assets/style.css">
+    <link rel="stylesheet" href="../assets/generator.css">
+    <style>
+        .preview-tools { position: absolute; left: 12px; bottom: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 8px; pointer-events: none; }
+        .preview-tools button { pointer-events: auto; min-height: 44px; padding: 8px 14px; border: 1px solid #6d8583; border-radius: 8px; background: var(--plate); color: #e6eeed; font: inherit; font-weight: 600; cursor: pointer; }
+        .preview-tools button:hover { background: #2c3b3c; }
+        @media (max-width: 849px) { .preview-tools { left: 8px; bottom: 8px; } .preview-tools button { padding: 6px 12px; font-size: 0.88rem; } }
+        .plain-btn { width: 100%; }
+    </style>
+    <script src="../assets/three/three.min.js"></script>
+    <script src="../assets/three/OrbitControls.js"></script>
+    <script src="../assets/zebatki.js"></script>
+</head>
+<body>
+
+    <header class="topbar">
+        <a class="back" href="../index.html"><span aria-hidden="true">←</span> Wszystkie projekty</a>
+        <h1>Koła zębate i przekładnie</h1>
+    </header>
+
+    <main class="app-layout">
+        <div class="sidebar">
+
+            <section>
+            <div class="section-title">Co chcesz zrobić?</div>
+            <div class="card">
+                <div class="field">
+                    <div class="card-row"><span>Rodzaj</span></div>
+                    <select id="param-mode">
+                        <option value="pair">Dwa koła zębate</option>
+                        <option value="planet">Przekładnia planetarna</option>
+                        <option value="bearing">Łożysko zębate</option>
+                        <option value="rack">Koło i listwa zębata</option>
+                        <option value="single">Jedno koło, np. zamiast zepsutego</option>
+                    </select>
+                    <span class="hint-text" id="hint-mode">x</span>
+                </div>
+            </div>
+            </section>
+
+            <div class="telemetry" id="info"></div>
+            <p class="warning-box" id="warning" role="status" hidden></p>
+
+            <section data-modes="single">
+            <div class="section-title">Zmierz stare koło</div>
+            <div class="card">
+                <div class="field">
+                    <div class="card-row"><span>Zęby starego koła</span><span id="val-oldZ" class="val"></span></div>
+                    <input type="range" id="param-oldZ" min="10" max="120" step="1" value="24">
+                    <span class="hint-text">Policz wszystkie zęby. Przy połamanych licz też puste miejsca.</span>
+                </div>
+                <div class="field">
+                    <div class="card-row"><span>Średnica starego koła</span><span id="val-oldD" class="val"></span></div>
+                    <input type="range" id="param-oldD" min="8" max="250" step="0.1" value="39">
+                    <span class="hint-text">Zmierz suwmiarką od czubka do czubka zębów. Przy nieparzystej liczbie zębów wynik wychodzi trochę za mały.</span>
+                </div>
+                <p id="old-result"></p>
+                <button class="btn-add" id="btn-old" type="button">Użyj tych wymiarów</button>
+            </div>
+            </section>
+
+            <section data-modes="pair planet rack single">
+            <div class="section-title"><span id="title-1"></span></div>
+            <div class="card">
+                <div class="field">
+                    <div class="card-row"><span>Liczba zębów</span><span id="val-z1" class="val"></span></div>
+                    <input type="range" id="param-z1" min="10" max="120" step="1" value="16">
+                </div>
+                <div class="field">
+                    <div class="card-row"><span>Otwór na wał</span></div>
+                    <select id="param-bore1">
+                        <option value="round">Okrągły</option>
+                        <option value="d">Ścięty wał (kształt litery D)</option>
+                        <option value="hex">Sześciokątny</option>
+                        <option value="square">Kwadratowy</option>
+                        <option value="key">Okrągły z rowkiem na wpust</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <div class="card-row"><span>Wymiar wału</span><span id="val-d1" class="val"></span></div>
+                    <input type="range" id="param-d1" min="3" max="40" step="0.1" value="8">
+                    <span class="hint-text">Wpisz wymiar samego wału. Luz dolicza się sam.</span>
+                </div>
+                <div class="field" data-bore="1">
+                    <div class="card-row"><span>Wymiar przez ścięcie</span><span id="val-flat1" class="val"></span></div>
+                    <input type="range" id="param-flat1" min="2" max="40" step="0.1" value="7.2">
+                    <span class="hint-text">Od płaskiej strony do przeciwległej. Wał 5 mm ma zwykle 4,5 mm.</span>
+                </div>
+            </div>
+            </section>
+
+            <section data-modes="pair">
+            <div class="section-title">Drugie koło (turkusowe)</div>
+            <div class="card">
+                <div class="field">
+                    <div class="card-row"><span>Zęby drugiego koła</span><span id="val-z2" class="val"></span></div>
+                    <input type="range" id="param-z2" min="10" max="120" step="1" value="40">
+                </div>
+                <div class="field">
+                    <div class="card-row"><span>Otwór drugiego koła</span></div>
+                    <select id="param-bore2">
+                        <option value="round">Okrągły</option>
+                        <option value="d">Ścięty wał (kształt litery D)</option>
+                        <option value="hex">Sześciokątny</option>
+                        <option value="square">Kwadratowy</option>
+                        <option value="key">Okrągły z rowkiem na wpust</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <div class="card-row"><span>Wymiar wału drugiego koła</span><span id="val-d2" class="val"></span></div>
+                    <input type="range" id="param-d2" min="3" max="40" step="0.1" value="8">
+                    <span class="hint-text">Wpisz wymiar samego wału. Luz dolicza się sam.</span>
+                </div>
+                <div class="field" data-bore="2">
+                    <div class="card-row"><span>Wymiar przez ścięcie drugiego koła</span><span id="val-flat2" class="val"></span></div>
+                    <input type="range" id="param-flat2" min="2" max="40" step="0.1" value="7.2">
+                    <span class="hint-text">Od płaskiej strony do przeciwległej. Wał 5 mm ma zwykle 4,5 mm.</span>
+                </div>
+            </div>
+            </section>
+
+            <section data-modes="planet bearing">
+            <div class="section-title">Satelity i wieniec</div>
+            <div class="card">
+                <div class="field" data-modes="bearing">
+                    <div class="card-row"><span>Zęby koła w środku</span><span id="val-zs" class="val"></span></div>
+                    <input type="range" id="param-zs" min="10" max="60" step="1" value="14">
+                </div>
+                <div class="field">
+                    <div class="card-row"><span>Zęby satelity</span><span id="val-zp" class="val"></span></div>
+                    <input type="range" id="param-zp" min="10" max="60" step="1" value="18">
+                    <span class="hint-text">Satelity to małe koła, które krążą wokół środka.</span>
+                </div>
+                <div class="field">
+                    <div class="card-row"><span>Liczba satelitów</span><span id="val-np" class="val"></span></div>
+                    <input type="range" id="param-np" min="2" max="8" step="1" value="3">
+                </div>
+                <div class="field" data-modes="planet">
+                    <div class="card-row"><span>Średnica osi satelitów</span><span id="val-dp" class="val"></span></div>
+                    <input type="range" id="param-dp" min="3" max="20" step="0.5" value="6">
+                </div>
+                <div class="field">
+                    <div class="card-row"><span>Grubość obręczy</span><span id="val-rim" class="val"></span></div>
+                    <input type="range" id="param-rim" min="2" max="30" step="0.5" value="5">
+                </div>
+                <div class="field" data-modes="bearing">
+                    <div class="card-row"><span>Otwór w środku</span><span id="val-db" class="val"></span></div>
+                    <input type="range" id="param-db" min="0" max="60" step="0.5" value="8">
+                    <span class="hint-text">0 oznacza pełny środek.</span>
+                </div>
+            </div>
+            </section>
+
+            <section data-modes="rack">
+            <div class="section-title">Listwa zębata</div>
+            <div class="card">
+                <div class="field">
+                    <div class="card-row"><span>Liczba zębów listwy</span><span id="val-rackN" class="val"></span></div>
+                    <input type="range" id="param-rackN" min="5" max="60" step="1" value="20">
+                </div>
+                <div class="field">
+                    <div class="card-row"><span>Grubość listwy pod zębami</span><span id="val-rackB" class="val"></span></div>
+                    <input type="range" id="param-rackB" min="4" max="30" step="0.5" value="10">
+                </div>
+                <div class="field">
+                    <div class="card-row"><span>Otwory w listwie</span></div>
+                    <select id="param-rackHoles">
+                        <option value="4.5">Na wkręty 4 mm</option>
+                        <option value="3.4">Na śruby M3</option>
+                        <option value="5.5">Na śruby M5</option>
+                        <option value="0">Bez otworów</option>
+                    </select>
+                </div>
+            </div>
+            </section>
+
+            <section>
+            <div class="section-title">Zęby</div>
+            <div class="card">
+                <div class="field">
+                    <div class="card-row"><span>Moduł (wielkość zęba)</span><span id="val-m" class="val"></span></div>
+                    <input type="range" id="param-m" min="0.8" max="5" step="0.05" value="2">
+                    <span class="hint-text">Oba koła muszą mieć ten sam moduł. Do druku dyszą 0,4 mm najlepiej wybrać co najmniej 1,5.</span>
+                </div>
+                <div class="field">
+                    <div class="card-row"><span>Grubość kół</span><span id="val-h" class="val"></span></div>
+                    <input type="range" id="param-h" min="4" max="50" step="0.5" value="10">
+                </div>
+                <div class="field" data-modes="pair planet rack single">
+                    <div class="card-row"><span>Kształt zębów</span></div>
+                    <select id="param-teeth">
+                        <option value="straight">Proste</option>
+                        <option value="helical">Skośne</option>
+                        <option value="herringbone">Daszkowe</option>
+                    </select>
+                    <span class="hint-text" id="hint-teeth">x</span>
+                </div>
+                <div class="field" data-lean>
+                    <div class="card-row"><span>Pochylenie zębów</span><span id="val-beta" class="val"></span></div>
+                    <input type="range" id="param-beta" min="10" max="35" step="1" value="20">
+                </div>
+                <div class="field" data-modes="single" data-lean>
+                    <div class="card-row"><span>Kierunek pochylenia</span></div>
+                    <select id="param-hand">
+                        <option value="1">W prawo</option>
+                        <option value="-1">W lewo</option>
+                    </select>
+                    <span class="hint-text" id="hint-hand">Koło współpracujące musi mieć zęby pochylone w przeciwną stronę.</span>
+                </div>
+                <div class="field">
+                    <div class="card-row"><span>Luz między zębami</span><span id="val-luz" class="val"></span></div>
+                    <input type="range" id="param-luz" min="0.05" max="0.8" step="0.05" value="0.25">
+                    <span class="hint-text">Gdy koła chodzą ciężko, zwiększ. Gdy mają za duży luz, zmniejsz.</span>
+                </div>
+                <div class="field" data-modes="pair planet rack single">
+                    <div class="card-row"><span>Luz na wale</span><span id="val-fit" class="val"></span></div>
+                    <input type="range" id="param-fit" min="0" max="0.6" step="0.05" value="0.2">
+                    <span class="hint-text">O tyle otwór jest większy od wału.</span>
+                </div>
+            </div>
+            </section>
+
+            <section data-modes="pair planet rack single">
+            <div class="section-title">Środek koła</div>
+            <div class="card">
+                <div class="field">
+                    <div class="card-row"><span>Wypełnienie środka</span></div>
+                    <select id="param-body">
+                        <option value="full">Pełny</option>
+                        <option value="holes">Z okrągłymi otworami</option>
+                        <option value="spokes">Z ramionami</option>
+                    </select>
+                    <span class="hint-text" id="hint-body">Otwory i ramiona oszczędzają materiał. Pojawiają się, gdy koło jest dość duże.</span>
+                </div>
+                <div class="field">
+                    <div class="card-row"><span>Wysokość piasty</span><span id="val-hub" class="val"></span></div>
+                    <input type="range" id="param-hub" min="0" max="30" step="0.5" value="4">
+                    <span class="hint-text">Piasta to pogrubienie wokół otworu. Dzięki niej koło mniej się chwieje na wale.</span>
+                </div>
+            </div>
+            </section>
+
+            <section data-modes="pair">
+            <div class="section-title">Działający model</div>
+            <div class="card">
+                <div class="field">
+                    <div class="card-row"><span>Podstawka i korbka</span></div>
+                    <select id="param-stand">
+                        <option value="yes">Tak, z osiami i korbką</option>
+                        <option value="no">Nie, tylko koła</option>
+                    </select>
+                    <span class="hint-text" id="hint-stand">Podstawka ma osie w dokładnej odległości. Korbka wyrasta z większego koła.</span>
+                </div>
+            </div>
+            </section>
+
+            <section data-modes="planet">
+            <div class="section-title">Jarzmo satelitów</div>
+            <div class="card">
+                <div class="field">
+                    <div class="card-row"><span>Środek jarzma</span></div>
+                    <select id="param-carrier">
+                        <option value="pin">Oś, na której kręci się koło w środku</option>
+                        <option value="hole">Otwór na wał</option>
+                    </select>
+                    <span class="hint-text" id="hint-carrier">Jarzmo trzyma satelity w równych odstępach. Otwór wybierz, gdy wał ma przechodzić na wylot.</span>
+                </div>
+            </div>
+            </section>
+
+            <section>
+            <div class="section-title">Plik</div>
+            <div class="card">
+                <div class="field">
+                    <div class="card-row"><span>Co pobrać</span></div>
+                    <select id="param-part"></select>
+                    <span class="hint-text">Wszystkie części leżą obok siebie, gotowe do druku. Pojedynczą część wybierz, gdy chcesz ją dodrukować.</span>
+                </div>
+                <button class="button plain-btn" id="btn-link" type="button">Skopiuj link do tych ustawień</button>
+                <p class="saved" id="link-status" role="status"></p>
+            </div>
+            </section>
+
+            <div class="action-bar">
+                <div class="button-group">
+                    <button class="export-btn" id="btn-stl" type="button">Pobierz plik STL</button>
+                    <button class="json-btn" id="btn-3mf" type="button">Projekt Bambu Studio</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="preview-area">
+            <div class="canvas-wrapper">
+                <canvas id="canvas" role="img" aria-label="Podgląd: Koła zębate i przekładnie"></canvas>
+                <div class="preview-tools">
+                    <button type="button" id="btn-play"></button>
+                    <button type="button" id="btn-view"></button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+<script>
+const Z = Zebatki, TAU = Math.PI * 2;
+const ORANGE = 0xf08a3c, TEAL = 0x6fbfb4, GREY = 0xc9d3d1;
+const CHAMFER = 0.3;      // ścięcie dolnej krawędzi zębów
+const PLATE = 4;          // grubość podstawki i jarzma
+const STEP = 0.6;         // próg, na którym obraca się koło
+const PIN_PLAY = 0.2;     // o tyle oś jest cieńsza od wału
+const BED = 256;
+const SAFE_STRESS = 10;   // dopuszczalne naprężenie w stopie zęba [MPa], ok. 4x mniej niż wytrzymałość PLA i PETG
+
+const ui = {}, defaults = {};
+document.querySelectorAll('[id^="param-"]').forEach(el => { ui[el.id.slice(6)] = el; });
+Object.keys(ui).forEach(k => { defaults[k] = ui[k].value; });
+
+const num = k => parseFloat(ui[k].value);
+const pl = (x, digits = 1) => x.toFixed(digits).replace('.', ',');
+const trim = x => String(Math.round(x * 100) / 100).replace('.', ',');
+const times = x => trim(x) + (Number.isInteger(Math.round(x * 100) / 100) ? ' razy' : ' raza');
+const plural = (n, few, many) => (n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? few : many);
+
+const MODE_HINT = {
+    pair: 'Jedno koło napędza drugie. Mniejsze kręci się szybciej, większe mocniej.',
+    planet: 'Koło w środku napędza satelity krążące w obręczy. Duże zwolnienie obrotów w małej obudowie.',
+    bearing: 'Wychodzi z drukarki od razu złożone i się obraca. Daszkowe zęby trzymają wszystko razem, bez śrub i kulek.',
+    rack: 'Zamienia obrót na ruch w przód i w tył, np. do przesuwnych drzwiczek.',
+    single: 'Zmierz zepsute koło, a strona policzy moduł.'
+};
+const TEETH_HINT = {
+    straight: 'Najprostsze w druku i montażu.',
+    helical: 'Pracują ciszej, ale spychają koła na boki wzdłuż osi.',
+    herringbone: 'Ciche i nie spychają kół na boki. Koła trzeba założyć na osie jednocześnie.'
+};
+const FIRST_TITLE = { pair: 'Pierwsze koło (pomarańczowe)', planet: 'Koło w środku', rack: 'Koło', single: 'Nowe koło' };
+
+let parts = [];      // { name, triangles, color, place(kąt) → { x, y, z, a } }
+let period = 1;      // mnożnik szybkości animacji
+let warnings = [];
+let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+let onBed = false, angle = 0, layout = [];
+
+function readBore(n) {
+    return { type: ui['bore' + n].value, d: num('d' + n), flat: Math.min(num('flat' + n), num('d' + n)) };
+}
+
+// Bryła jednego koła. extra: { knob: wysokie pokrętło, crank: korbka, hub: wysokość piasty, plain: bez okien }
+function makeGear(g, b, who, sign, kind, beta, h, m, extra = {}) {
+    const fit = num('fit');
+    const limit = g.rf - 1.2;
+    let hole = null, d = b.d;
+    if (d > 0) {
+        hole = Z.bore(b.type, d, fit, b.flat);
+        if (hole.outer > limit) {
+            while (hole.outer > limit && d > 1) { d -= 0.1; hole = Z.bore(b.type, d, fit, b.flat * d / b.d); }
+            warnings.push(`<strong>Otwór jest za duży: ${who}.</strong> W pliku ma wymiar ${pl(d)} mm. Zwiększ liczbę zębów albo moduł.`);
+        }
+    }
+    const boreR = hole ? hole.outer : 0;
+    const wall = Math.max(2.5, d * 0.3);
+    const hubR = Math.min(boreR + wall, g.rf - 0.4);
+    const shift = Z.lean(kind, beta, h, sign);
+    const node = { outline: g.points, top: h, holes: [], children: [] };
+    const hubH = extra.knob ? Math.max(14, extra.hub || 0) : (extra.hub || 0);
+    const hasHub = hubH > 0 && hubR - boreR > 0.8;
+    if (hasHub) {
+        const flats = Math.min(Math.max(24, 2 * boreR + 6), (g.rf - 0.4) * 2 * Math.cos(Math.PI / 6));
+        const knob = extra.knob && flats / 2 > boreR + 1;
+        node.children.push({ outline: knob ? Z.polygon(6, flats) : Z.circle(hubR), top: h + hubH, holes: hole ? [hole.points] : [] });
+    } else if (hole) node.holes.push(hole.points);
+
+    let crank = false;
+    if (extra.crank) {
+        const pegR = 4.5, at = g.rf - pegR - 2;
+        crank = at - pegR > hubR + 1;
+        if (crank) node.children.push({ outline: Z.circle(pegR, at, 0), top: h + (hasHub ? hubH : 0) + 22 });
+    }
+    const outer = g.rf - Math.max(2.5, 1.5 * m), inner = Math.max(hubR + 1, boreR + wall);
+    if (!extra.plain && !crank && outer > inner) node.holes.push(...Z.windows(ui.body.value, inner, outer, Math.max(4, 2 * m)));
+
+    const triangles = Z.solid(node, {
+        chamfer: Math.min(CHAMFER, 0.1 * m), warp: Z.twist(shift, g.r), levels: shift ? Z.levels(kind, beta, h, g.r) : []
+    });
+    return { triangles, height: h + (hasHub ? hubH : 0), pin: hole ? hole.inner - PIN_PLAY / 2 : 0, crank };
+}
+
+// Oś z progiem, na którym leży koło
+const pin = (r, x, y, top) => ({
+    outline: Z.circle(r + 2, x, y), top: PLATE + STEP,
+    children: [{ outline: Z.circle(r, x, y), top }]
+});
+
+// Tor od okręgu do okręgu (zaokrąglony prostokąt)
+function stadium(x0, x1, r) {
+    const pts = [];
+    for (let i = 0; i <= 32; i++) { const a = -Math.PI / 2 + Math.PI * i / 32; pts.push([x1 + r * Math.cos(a), r * Math.sin(a)]); }
+    for (let i = 0; i <= 32; i++) { const a = Math.PI / 2 + Math.PI * i / 32; pts.push([x0 + r * Math.cos(a), r * Math.sin(a)]); }
+    return pts;
+}
+
+// Moment, przy którym naprężenie w stopie zęba sięga dopuszczalnego (wzór Lewisa) [Nm]
+const torque = (z, r, m, h) => SAFE_STRESS * h * m * (0.484 - 2.87 / z) * r / 1000;
+const LOAD_NOTE = 'Obliczenie dla samych zębów, a nie test. Nie używaj tam, gdzie pęknięcie grozi wypadkiem.';
+
+const builders = {
+    pair(c) {
+        const { m, h, kind, beta, luz } = c, z1 = num('z1'), z2 = num('z2');
+        const [x1, x2] = Z.shifts(z1, z2, beta);
+        const a = Z.centerDistance(z1, z2, m, beta, x1, x2);
+        const foot = (z, x) => Z.basics(z, m, beta).r + (x - 1.25) * m;
+        const g1 = Z.gear({ z: z1, mn: m, beta, x: x1, luz, ra: a - foot(z2, x2) - 0.25 * m });
+        const g2 = Z.gear({ z: z2, mn: m, beta, x: x2, luz, ra: a - foot(z1, x1) - 0.25 * m });
+        const stand = ui.stand.value === 'yes', hub = num('hub');
+        const p1 = makeGear(g1, readBore(1), 'pierwsze koło', 1, kind, beta, h, m, { hub, crank: stand && g1.rf > g2.rf });
+        const p2 = makeGear(g2, readBore(2), 'drugie koło', -1, kind, beta, h, m, { hub, crank: stand && g1.rf <= g2.rf });
+        const z = stand ? PLATE + STEP : 0;
+        parts.push({ name: 'Koło 1', triangles: p1.triangles, color: ORANGE, place: t => ({ x: -a / 2, y: 0, z, a: t }) });
+        parts.push({ name: 'Koło 2', triangles: p2.triangles, color: TEAL, place: t => ({ x: a / 2, y: 0, z, a: Math.PI - Math.PI / z2 - t * z1 / z2 }) });
+        if (stand) {
+            const r = 12, x0 = -a / 2 - g1.ra - 8, x1b = a / 2 + g2.ra + 8;
+            if (Math.min(p1.pin, p2.pin) < 2) warnings.push('<strong>Oś podstawki jest bardzo cienka.</strong> Zwiększ wymiar wału do co najmniej 5 mm, bo inaczej łatwo ją złamać.');
+            if (!p1.crank && !p2.crank) warnings.push('<strong>Korbka się nie zmieściła.</strong> Zwiększ liczbę zębów większego koła albo zmniejsz otwór.');
+            const wide = Math.max(r, p1.pin + 5, p2.pin + 5);
+            parts.push({
+                name: 'Podstawka', color: GREY, place: () => ({ x: 0, y: 0, z: 0, a: 0 }),
+                triangles: Z.solid({
+                    outline: stadium(x0, x1b, wide), top: PLATE, holes: [Z.circle(2.3, x0, 0), Z.circle(2.3, x1b, 0)],
+                    children: [pin(p1.pin, -a / 2, 0, z + p1.height - 0.5), pin(p2.pin, a / 2, 0, z + p2.height - 0.5)]
+                })
+            });
+        }
+        const slow = z2 / z1;
+        info([
+            ['Przełożenie', slow >= 1 ? `1 : ${trim(slow)}` : `${trim(1 / slow)} : 1`, z1 === z2 ? 'Oba koła obracają się tak samo szybko.' : slow > 1
+                ? `Drugie koło obraca się ${times(slow)} wolniej, ale ${times(slow)} mocniej.`
+                : `Drugie koło obraca się ${times(1 / slow)} szybciej, ale ${times(1 / slow)} słabiej.`],
+            ['Odległość między osiami', pl(a, 2) + ' mm', 'W takiej odległości wywierć otwory na wały.'],
+            ['Średnice kół', `${pl(2 * g1.ra)} i ${pl(2 * g2.ra)} mm`],
+            ['Bezpieczny moment na pierwszym kole', 'ok. ' + pl(Math.min(torque(z1, g1.r, m, h), torque(z2, g2.r, m, h) / slow)) + ' Nm', LOAD_NOTE]
+        ]);
+        return `Przekladnia_${z1}_${z2}`;
+    },
+
+    planet(c) {
+        const { m, h, kind, beta, luz } = c, zs = num('z1');
+        const s = planetary(c, zs);
+        const fit = num('fit'), d = num('dp'), raise = PLATE + STEP;
+        const sun = makeGear(s.sun, readBore(1), 'koło w środku', 1, kind, beta, h, m, { hub: num('hub'), knob: ui.carrier.value === 'pin', plain: true });
+        parts.push({ name: 'Koło w środku', triangles: sun.triangles, color: ORANGE, place: t => ({ x: 0, y: 0, z: raise, a: s.sunAngle(t) }) });
+        const planet = makeGear(s.planet, { type: 'round', d, flat: d }, 'satelita', -1, kind, beta, h, m, { plain: true });
+        s.spots.forEach((spot, i) => parts.push({
+            name: 'Satelita ' + (i + 1), same: 'Satelita', triangles: planet.triangles, color: TEAL, place: t => s.planetPlace(spot, t, raise)
+        }));
+        // Obręcz stoi na stole obok jarzma, dlatego jest od kół wyższa o jego grubość
+        const shift = Z.lean(kind, beta, h, -1), tall = h + raise;
+        const outer = s.ring.root + num('rim');
+        parts.push({
+            name: 'Obręcz', color: GREY, place: () => ({ x: 0, y: 0, z: 0, a: 0 }),
+            triangles: Z.solid({ outline: Z.circle(outer), top: tall, holes: [s.ring.points] }, {
+                chamfer: Math.min(CHAMFER, 0.1 * m), warpHoles: true, warp: shift && Z.twist(z => shift(z - raise), s.ring.r),
+                levels: shift ? Z.levels(kind, beta, tall, s.ring.r) : []
+            })
+        });
+        const pinR = planet.pin, max = s.ring.tip - 0.7, need = s.a + pinR + 3;
+        const plate = Math.min(max, need);
+        if (need > max + 1.5) warnings.push('<strong>Osie satelitów nie mieszczą się na jarzmie.</strong> Zmniejsz średnicę osi albo zwiększ liczbę zębów satelity.');
+        if (s.a - pinR - 2 < sun.pin + 2.5) warnings.push('<strong>Osie są za blisko siebie.</strong> Zmniejsz średnicę osi lub wału.');
+        const middle = ui.carrier.value === 'pin' && sun.pin > 0.5;
+        const center = Z.bore('round', readBore(1).d, fit + 0.2);
+        const spots = s.spots.map(p => [s.a * Math.cos(p), s.a * Math.sin(p)]);
+        parts.push({
+            name: 'Jarzmo', color: ORANGE, place: t => ({ x: 0, y: 0, z: 0, a: s.carrierAngle(t) }),
+            triangles: Z.solid({
+                outline: Z.circle(plate), top: PLATE, holes: middle ? [] : [Z.circle(Math.min(center.outer, s.a - pinR - 3))],
+                children: spots.map(([x, y]) => pin(pinR, x, y, raise + h - 0.5)).concat(middle ? [pin(sun.pin, 0, 0, raise + sun.height - 0.5)] : [])
+            })
+        });
+        const ratio = 1 + s.zr / zs;
+        info([
+            ['Przełożenie', `1 : ${trim(ratio)}`, `Gdy trzymasz obręcz, jarzmo obraca się ${times(ratio)} wolniej niż środek i około ${times(ratio)} mocniej.`],
+            ['Średnica całości', pl(2 * outer) + ' mm'],
+            ['Wysokość', pl(tall) + ' mm'],
+            ['Zęby obręczy', String(s.zr), 'Liczą się same: środek + 2 × satelita.'],
+            ['Bezpieczny moment na kole w środku', 'ok. ' + pl(torque(zs, s.sun.r, m, h)) + ' Nm', 'Przyjęto, że cały nacisk przejmuje jeden satelita. ' + LOAD_NOTE]
+        ]);
+        return `Planetarna_${zs}_${num('zp')}_${s.zr}`;
+    },
+
+    bearing(c) {
+        const { m, h, beta } = c, zs = num('zs'), s = planetary(c, zs);
+        const kind = 'herringbone', opt = (sign, r, extra) => Object.assign({
+            chamfer: CHAMFER, warp: Z.twist(Z.lean(kind, beta, h, sign), r), levels: Z.levels(kind, beta, h, r)
+        }, extra);
+        let hole = num('db') / 2;
+        if (hole > s.sun.rf - 2) {
+            hole = Math.floor((s.sun.rf - 2) * 10) / 10;
+            warnings.push(`<strong>Otwór w środku jest za duży.</strong> W pliku ma ${pl(2 * hole)} mm. Zwiększ liczbę zębów w środku albo moduł.`);
+        }
+        const outer = s.ring.root + num('rim');
+        parts.push({
+            name: 'Środek', color: ORANGE, place: t => ({ x: 0, y: 0, z: 0, a: s.sunAngle(t) }),
+            triangles: Z.solid({ outline: s.sun.points, top: h, holes: hole > 0.4 ? [Z.circle(hole)] : [] }, opt(1, s.sun.r))
+        });
+        const inner = s.planet.rf - Math.max(2.5, 1.5 * m);
+        const planet = Z.solid({ outline: s.planet.points, top: h, holes: inner > 2 ? [Z.circle(Math.min(inner, s.planet.rf / 2))] : [] }, opt(-1, s.planet.r));
+        s.spots.forEach((spot, i) => parts.push({ name: 'Satelita ' + (i + 1), triangles: planet, color: TEAL, place: t => s.planetPlace(spot, t, 0) }));
+        parts.push({
+            name: 'Obręcz', color: GREY, place: () => ({ x: 0, y: 0, z: 0, a: 0 }),
+            triangles: Z.solid({ outline: Z.circle(outer), top: h, holes: [s.ring.points] }, opt(-1, s.ring.r, { warpHoles: true }))
+        });
+        if (c.luz < 0.35) warnings.push('<strong>Mały luz między zębami.</strong> Części mogą się skleić podczas druku. Ustaw co najmniej 0,35 mm.');
+        info([
+            ['Średnica całości', pl(2 * outer) + ' mm'],
+            ['Otwór w środku', hole > 0.4 ? pl(2 * hole) + ' mm' : 'brak'],
+            ['Po wydrukowaniu', 'Rozruszaj powoli', 'Zdejmij z płyty i obracaj środek w obie strony, aż części się rozdzielą. Przy pierwszej próbie zostaw ustawienia domyślne.']
+        ]);
+        return `Lozysko_zebate_${Math.round(2 * outer)}mm`;
+    },
+
+    rack(c) {
+        const { m, h, kind, beta, luz } = c, z = num('z1'), n = num('rackN'), body = num('rackB');
+        const x = Z.shifts(z, 1000, beta)[0];
+        const g = Z.gear({ z, mn: m, beta, x, luz });
+        const gear = makeGear(g, readBore(1), 'koło', 1, kind, beta, h, m, { hub: num('hub') });
+        const k = Z.rack({ teeth: n, mn: m, beta, luz, body });
+        const shift = Z.lean(kind, beta, h, 1), down = g.r + x * m;
+        const slant = shift ? Math.max(shift(h), shift(h / 2)) : 0;
+        let holeR = parseFloat(ui.rackHoles.value) / 2;
+        const from = k.left + slant + holeR + 5, to = k.right - holeR - 5;
+        if (holeR && (body < 2 * holeR + 3 || to - from < 2 * holeR + 4)) {
+            warnings.push('<strong>Otwory nie mieszczą się w listwie.</strong> W pliku ich nie ma. Zwiększ grubość listwy lub liczbę zębów.');
+            holeR = 0;
+        }
+        const holes = [];
+        if (holeR) {
+            const count = Math.max(2, Math.round((to - from) / 60) + 1);
+            for (let i = 0; i < count; i++) holes.push(Z.circle(holeR, from + (to - from) * i / (count - 1), k.bottom + body / 2));
+        }
+        const reach = Math.max(0, (k.right - k.left) / 2 - 1.5 * k.pitch - slant / 2) / g.r;
+        const swing = t => reach * Math.sin(t * 0.8 / Math.max(reach, 0.3));
+        parts.push({ name: 'Koło', triangles: gear.triangles, color: ORANGE, place: t => ({ x: 0, y: 0, z: 0, a: -Math.PI / 2 - Math.PI / z + swing(t) }) });
+        parts.push({
+            name: 'Listwa', color: TEAL, place: t => ({ x: g.r * swing(t), y: -down, z: 0, a: 0 }),
+            triangles: Z.solid({ outline: k.points, top: h, holes }, { chamfer: Math.min(CHAMFER, 0.1 * m), warp: Z.shear(shift), levels: shift ? [0, h / 2, h] : [] })
+        });
+        info([
+            ['Przesuw na jeden obrót', pl(TAU * g.r) + ' mm'],
+            ['Długość listwy', pl(k.right - k.left) + ' mm', 'Dłuższą listwę złóż z kilku wydruków, stykając je końcami.'],
+            ['Od osi koła do spodu listwy', pl(down - k.bottom) + ' mm', 'W takiej odległości zamontuj wał.'],
+            ['Bezpieczna siła na listwie', 'ok. ' + pl(torque(z, g.r, m, h) / g.r * 1000 / 9.81) + ' kg', LOAD_NOTE]
+        ]);
+        return `Listwa_${n}_kolo_${z}`;
+    },
+
+    single(c) {
+        const { m, h, kind, beta, luz } = c, z = num('z1');
+        const g = Z.gear({ z, mn: m, beta, luz });
+        const made = makeGear(g, readBore(1), 'nowe koło', num('hand'), kind, beta, h, m, { hub: num('hub') });
+        parts.push({ name: 'Koło', triangles: made.triangles, color: ORANGE, place: t => ({ x: 0, y: 0, z: 0, a: t }) });
+        const old = oldModule();
+        document.getElementById('old-result').innerHTML = `Moduł z pomiaru: <strong>${pl(old.raw, 2)}</strong>. Najbliższy typowy: <strong>${trim(old.near)}</strong>.` +
+            (Math.abs(old.raw / old.near - 1) > 0.03 ? ' Różnica jest spora, więc sprawdź pomiar. Koło może też mieć zęby skośne albo nietypowe.' : '');
+        info([
+            ['Średnica zewnętrzna', pl(2 * g.ra, 2) + ' mm', 'Porównaj ze starym kołem.'],
+            ['Średnica podziałowa', pl(2 * g.r, 2) + ' mm'],
+            ['Bezpieczny moment', 'ok. ' + pl(torque(z, g.r, m, h)) + ' Nm', LOAD_NOTE]
+        ]);
+        return `Kolo_${z}_zebow_modul_${String(m).replace('.', '_')}`;
+    }
+};
+
+// Wspólne obliczenia dla przekładni planetarnej i łożyska
+function planetary(c, zs) {
+    const { m, beta, luz } = c, zp = num('zp'), zr = zs + 2 * zp;
+    const [xs, xp] = Z.shifts(zs, zp, beta, true);
+    const sun = Z.gear({ z: zs, mn: m, beta, x: xs, luz });
+    const planet = Z.gear({ z: zp, mn: m, beta, x: xp, luz });
+    const ring = Z.ring({ z: zr, mn: m, beta, x: xp, luz });
+    const a = Z.basics(zs + zp, m, beta).r;
+    // Satelita pasuje tylko w kątach będących wielokrotnością 360° / (zs + zr)
+    let n = num('np');
+    const unit = TAU / (zs + zr);
+    const place = k => Array.from({ length: k }, (_, i) => Math.round(TAU * i / k / unit) * unit);
+    const clear = k => place(k).every((p, i, all) => 2 * a * Math.sin(((i + 1 < k ? all[i + 1] : TAU) - p) / 2) > 2 * planet.ra + 0.6);
+    const wanted = n;
+    while (n > 2 && !clear(n)) n--;
+    if (n < wanted) warnings.push(`<strong>Zmieści się tylko ${n} ${plural(n, 'satelity', 'satelitów')}.</strong> Żeby dodać więcej, zmniejsz liczbę ich zębów albo zwiększ koło w środku.`);
+    const carrierAngle = t => t * zs / (zs + zr);
+    // Obręcz stoi w miejscu, a jej wrąb nr 0 leży na osi X
+    const planetPlace = (spot, t, z) => {
+        const p = spot + carrierAngle(t);
+        return { x: a * Math.cos(p), y: a * Math.sin(p), z, a: p - p * zr / zp };
+    };
+    // Kąt środka wynika z zazębienia z satelitą nr 0
+    const sunAngle = t => {
+        const { a: turn } = planetPlace(0, t, 0), p = carrierAngle(t);
+        return p + (zp * (p + Math.PI - turn) - Math.PI) / zs;
+    };
+    return { zp, zr, sun, planet, ring, a, spots: place(n), carrierAngle, planetPlace, sunAngle };
+}
+
+function oldModule() {
+    const raw = num('oldD') / (num('oldZ') + 2);
+    const usual = [0.8, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.5, 4, 4.5, 5];
+    return { raw, near: usual.reduce((b, x) => (Math.abs(x - raw) < Math.abs(b - raw) ? x : b)) };
+}
+
+function info(rows) {
+    document.getElementById('info').innerHTML = rows.map(([label, value, note]) => `
+        <div class="telemetry-item full"><span class="telemetry-label">${label}</span><span class="telemetry-value">${value}</span>${note ? `<span class="hint-text" style="margin:0">${note}</span>` : ''}</div>`).join('');
+}
+
+// ---- Panel ----
+function updateUI() {
+    const mode = ui.mode.value;
+    // W przekładni planetarnej zębów daszkowych nie da się złożyć
+    const roof = ui.teeth.querySelector('[value="herringbone"]');
+    roof.disabled = roof.hidden = mode === 'planet';
+    if (mode === 'planet' && ui.teeth.value === 'herringbone') ui.teeth.value = 'helical';
+    document.querySelectorAll('.sidebar [data-modes]').forEach(el => { el.hidden = !el.dataset.modes.split(' ').includes(mode); });
+    const leaning = mode === 'bearing' || ui.teeth.value !== 'straight';
+    document.querySelectorAll('[data-lean]').forEach(el => { el.hidden = !leaning || (el.dataset.modes && !el.dataset.modes.split(' ').includes(mode)); });
+    document.querySelectorAll('[data-bore]').forEach(el => { el.hidden = ui['bore' + el.dataset.bore].value !== 'd'; });
+    document.getElementById('hint-mode').textContent = MODE_HINT[mode];
+    document.getElementById('hint-teeth').textContent = TEETH_HINT[ui.teeth.value];
+    document.getElementById('title-1').textContent = FIRST_TITLE[mode] || '';
+    const plain = ['z1', 'z2', 'zs', 'zp', 'np', 'oldZ', 'rackN'];
+    Object.keys(ui).forEach(k => {
+        const label = document.getElementById('val-' + k);
+        if (!label) return;
+        label.textContent = plain.includes(k) ? ui[k].value : k === 'm' ? trim(num(k)) : k === 'beta' ? ui[k].value + '°' : trim(num(k)) + ' mm';
+    });
+}
+
+function updateModel() {
+    updateUI();
+    parts = [];
+    warnings = [];
+    const mode = ui.mode.value;
+    const common = { m: num('m'), h: num('h'), luz: num('luz'), kind: mode === 'bearing' ? 'herringbone' : ui.teeth.value };
+    common.beta = common.kind === 'straight' ? 0 : num('beta') * Math.PI / 180;
+    baseName = builders[mode](common);
+    const fast = { pair: num('z1'), single: 24, rack: 24, planet: num('z1') / 2, bearing: num('zs') / 2 }[mode];
+    period = 12 / fast;
+
+    // Lista części do pobrania; jednakowe satelity są na niej raz
+    const names = [...new Set(parts.map(p => p.same || p.name))];
+    const options = [['all', mode === 'bearing' ? 'Całe łożysko (drukowane razem)' : 'Wszystkie części']];
+    if (mode !== 'bearing' && names.length > 1) names.forEach(n => options.push([n, n]));
+    const chosen = ui.part.value;
+    ui.part.innerHTML = options.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+    ui.part.value = options.some(o => o[0] === chosen) ? chosen : 'all';
+
+    arrange();
+    const size = bounds(layout);
+    if (Math.max(size.w, size.d) > BED) warnings.push(ui.part.value === 'all' && parts.length > 1 && parts.every(p => p.w <= BED && p.d <= BED) && mode !== 'bearing'
+        ? '<strong>Części nie mieszczą się razem na stole 256 mm.</strong> Pobierz je po kolei w polu „Co pobrać”.'
+        : '<strong>Model jest większy niż stół Bambu Lab A1 (256 mm).</strong> Zmniejsz moduł lub liczbę zębów.');
+    if (size.h > BED) warnings.push('<strong>Model jest za wysoki dla drukarki.</strong>');
+    if (common.m < 1.2) warnings.push('<strong>Bardzo drobne zęby.</strong> Dysza 0,4 mm może ich nie odwzorować. Jeśli możesz, wybierz moduł 1,5 lub większy.');
+    const box = document.getElementById('warning'), text = warnings.join('<br>');
+    if (box.innerHTML !== text) box.innerHTML = text;
+    box.hidden = !text;
+    draw();
+    remember();
+}
+let baseName = '';
+
+// ---- Układanie na stole ----
+function arrange() {
+    parts.forEach(p => {
+        const lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
+        p.h = 0;
+        p.triangles.forEach(t => t.forEach(q => {
+            for (const k of [0, 1]) { lo[k] = Math.min(lo[k], q[k]); hi[k] = Math.max(hi[k], q[k]); }
+            p.h = Math.max(p.h, q[2]);
+        }));
+        Object.assign(p, { lo, w: hi[0] - lo[0], d: hi[1] - lo[1] });
+    });
+    const pick = ui.part.value;
+    if (ui.mode.value === 'bearing') {
+        layout = parts.map(p => ({ part: p, ...p.place(0) }));
+        return;
+    }
+    const chosen = pick === 'all' ? parts.slice() : [parts.find(p => (p.same || p.name) === pick)];
+    chosen.sort((a, b) => b.d - a.d);
+    // Rzędy od największej części; próbujemy kilku szerokości i bierzemy układ najbliższy kwadratowi
+    const gap = 5, widest = Math.max(...chosen.map(p => p.w));
+    let best = null;
+    for (let limit = widest; limit <= Math.max(widest, 250); limit += 10) {
+        const rows = [];
+        chosen.forEach(p => {
+            const row = rows.find(r => r.w + gap + p.w <= limit && r.d >= p.d);
+            if (row) { row.items.push([p, row.w + gap]); row.w += gap + p.w; }
+            else rows.push({ items: [[p, 0]], w: p.w, d: p.d });
+        });
+        let y = 0;
+        const out = [];
+        rows.forEach(r => { r.items.forEach(([p, x]) => out.push({ part: p, x: x - p.lo[0], y: y - p.lo[1], z: 0, a: 0 })); y += r.d + gap; });
+        const size = bounds(out), score = Math.max(size.w, size.d);
+        if (!best || score < best.score - 0.01) best = { out, score, size };
+    }
+    layout = best.out.map(o => ({ ...o, x: o.x - best.size.w / 2, y: o.y - best.size.d / 2 }));
+}
+
+function bounds(items) {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, h = 0;
+    items.forEach(({ part: p, x, y }) => {
+        x0 = Math.min(x0, x + p.lo[0]); x1 = Math.max(x1, x + p.lo[0] + p.w);
+        y0 = Math.min(y0, y + p.lo[1]); y1 = Math.max(y1, y + p.lo[1] + p.d);
+        h = Math.max(h, p.h);
+    });
+    return { w: x1 - x0, d: y1 - y0, h };
+}
+
+window.getModel = function () {
+    const triangles = [];
+    layout.forEach(({ part, x, y, z, a }) => {
+        const c = Math.cos(a), s = Math.sin(a);
+        part.triangles.forEach(t => triangles.push(t.map(p => [p[0] * c - p[1] * s + x, p[0] * s + p[1] * c + y, p[2] + z])));
+    });
+    const plain = { ł: 'l', Ł: 'L' };
+    const suffix = ui.part.value === 'all' ? '' : '_' + ui.part.value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[łŁ]/g, ch => plain[ch]).replace(/ /g, '_');
+    return { triangles, name: baseName + suffix };
+};
+
+// ---- Ustawienia w adresie strony, żeby link otwierał ten sam projekt ----
+function remember() {
+    const q = new URLSearchParams();
+    Object.keys(ui).forEach(k => { if (k !== 'part' && ui[k].value !== defaults[k]) q.set(k, ui[k].value); });
+    clearTimeout(remember.timer);
+    remember.timer = setTimeout(() => history.replaceState(null, '', q.toString() ? '#' + q : location.pathname + location.search), 300);
+    remember.link = location.origin + location.pathname + (q.toString() ? '#' + q : '');
+}
+
+function restore() {
+    new URLSearchParams(location.hash.slice(1)).forEach((v, k) => {
+        if (!ui[k] || k === 'part') return;
+        ui[k].value = v;
+        if (ui[k].tagName === 'SELECT' && ui[k].selectedIndex < 0) ui[k].value = defaults[k];
+    });
+}
+
+// ---- Podgląd ----
+let scene, camera, renderer, controls, meshes = [], bed, framed = '';
+
+function init3D() {
+    const box = document.querySelector('.canvas-wrapper');
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x1c2829);
+    camera = new THREE.PerspectiveCamera(40, 1, 1, 5000);
+    camera.up.set(0, 0, 1);
+    renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('canvas'), antialias: true });
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+    controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    scene.add(new THREE.AmbientLight(0xffffff, 0.45));
+    [[-1, -1.4, 2.2, 0.75], [2, 1, 0.8, 0.3]].forEach(([x, y, z, power]) => {
+        const light = new THREE.DirectionalLight(0xffffff, power);
+        light.position.set(x, y, z);
+        scene.add(light);
+    });
+    bed = new THREE.GridHelper(BED, 16, 0x5f7775, 0x3a4c4c);
+    bed.rotation.x = Math.PI / 2;
+    scene.add(bed);
+    const resize = () => {
+        camera.aspect = box.clientWidth / box.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(box.clientWidth, box.clientHeight);
+        framed = '';
+        frame();
+    };
+    window.addEventListener('resize', resize);
+    resize();
+}
+
+function draw() {
+    meshes.forEach(({ mesh }) => { scene.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); });
+    const shapes = new Map();
+    const items = onBed ? layout : parts.map(part => ({ part }));
+    meshes = items.map(item => {
+        const { part } = item;
+        if (!shapes.has(part.triangles)) {
+            const data = new Float32Array(part.triangles.length * 9);
+            part.triangles.forEach((t, i) => t.forEach((p, j) => data.set(p, i * 9 + j * 3)));
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.BufferAttribute(data, 3));
+            geometry.computeVertexNormals();
+            shapes.set(part.triangles, geometry);
+        }
+        const mesh = new THREE.Mesh(shapes.get(part.triangles), new THREE.MeshStandardMaterial({ color: part.color, roughness: 0.6, metalness: 0.1 }));
+        scene.add(mesh);
+        return { mesh, item };
+    });
+    bed.visible = onBed;
+    pose();
+    frame();
+    document.getElementById('btn-view').textContent = onBed ? 'Pokaż złożone' : 'Układ do druku';
+    const play = document.getElementById('btn-play');
+    play.hidden = onBed;
+    play.textContent = playing ? 'Zatrzymaj' : 'Uruchom';
+}
+
+function pose() {
+    meshes.forEach(({ mesh, item }) => {
+        const p = onBed ? item : item.part.place(angle);
+        mesh.position.set(p.x, p.y, p.z);
+        mesh.rotation.z = p.a;
+    });
+}
+
+// Kamera dopasowuje się do modelu przy zmianie rodzaju, widoku lub wyraźnej zmianie wielkości
+function frame() {
+    if (!meshes.length) return;
+    const all = new THREE.Box3();
+    meshes.forEach(({ mesh }) => { mesh.updateMatrixWorld(); all.expandByObject(mesh); });
+    const ball = all.getBoundingSphere(new THREE.Sphere());
+    const key = `${ui.mode.value} ${onBed} ${Math.round(Math.log(ball.radius) * 5)}`;
+    if (key === framed) return;
+    framed = key;
+    const fov = camera.fov * Math.PI / 360, narrow = Math.min(1, camera.aspect);
+    const far = ball.radius / Math.sin(Math.atan(Math.tan(fov) * narrow)) * 0.95;
+    controls.target.copy(ball.center);
+    camera.position.copy(ball.center).add(new THREE.Vector3(-0.25, -0.75, 0.75).normalize().multiplyScalar(far));
+    controls.update();
+}
+
+let last = 0;
+function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, (now - last) / 1000 || 0);
+    last = now;
+    if (playing && !onBed) { angle += dt * period; pose(); }
+    controls.update();
+    renderer.render(scene, camera);
+}
+
+document.getElementById('btn-play').addEventListener('click', () => { playing = !playing; draw(); });
+document.getElementById('btn-view').addEventListener('click', () => { onBed = !onBed; draw(); });
+document.getElementById('btn-old').addEventListener('click', () => {
+    ui.z1.value = ui.oldZ.value;
+    ui.m.value = oldModule().near;
+    updateModel();
+});
+document.getElementById('btn-link').addEventListener('click', async () => {
+    const status = document.getElementById('link-status');
+    try {
+        await navigator.clipboard.writeText(remember.link);
+        status.textContent = 'Link skopiowany. Możesz go wysłać.';
+    } catch (err) {
+        status.textContent = 'Nie udało się skopiować. Skopiuj adres z paska przeglądarki.';
+    }
+});
+
+// Przy zmianie rodzaju ustawiamy rozsądny punkt wyjścia dla tego rodzaju
+const START = {
+    pair: { z1: 16, luz: 0.25, beta: 20, h: 10 }, planet: { z1: 12, luz: 0.25, beta: 20, h: 10 },
+    bearing: { luz: 0.45, beta: 30, h: 14, m: 1.5 }, rack: { z1: 18, luz: 0.25, beta: 20, h: 10 }, single: { z1: 24, luz: 0.2, beta: 20, h: 10, m: 1.5 }
+};
+let previous;
+Object.entries(ui).forEach(([k, el]) => el.addEventListener('input', () => {
+    if (k === 'mode') {
+        if (previous === 'single' || previous === 'bearing') ui.m.value = defaults.m;
+        Object.entries(START[el.value]).forEach(([key, v]) => { ui[key].value = v; });
+        previous = el.value;
+    }
+    updateModel();
+}));
+
+restore();
+previous = ui.mode.value;
+init3D();
+updateModel();
+requestAnimationFrame(animate);
+</script>
+<script>
+// Zalecane ustawienia druku: trafiają na stronę i do pliku 3MF
+window.PRINT = { walls: 5, infill: 30, why: 'Zęby wychodzą wtedy z pełnego tworzywa.' };
+</script>
+<script src="../assets/model-file.js"></script>
+<script src="../assets/generator.js"></script>
+</body>
+</html>
