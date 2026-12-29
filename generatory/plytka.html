@@ -3,90 +3,27 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kreator Płytek Konstrukcyjnych 3D</title>
-    <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
-        
-        /* Blokada przewijania głównego okna - naprawia skaczące płótno */
-        html, body { height: 100%; overflow: hidden; background: #0f172a; color: #f8fafc; }
-
-        header { background: #1e293b; padding: 14px 24px; border-bottom: 1px solid #334155; display: flex; align-items: center; justify-content: space-between; z-index: 10; flex-shrink: 0; }
-        header h1 { font-size: 1.15rem; color: #06b6d4; font-weight: 700; display: flex; align-items: center; gap: 10px; margin: 0; }
-
-        /* Twardy podział ekranu */
-        .app-layout { display: flex; flex-direction: column; height: calc(100vh - 53px); }
-        @media (min-width: 900px) { .app-layout { flex-direction: row; } }
-
-        /* Lewy panel - niezależnie przewijany */
-        .sidebar { flex: 1; overflow-y: auto; padding: 20px 24px 100px 24px; background: #0f172a; }
-        @media (min-width: 900px) { .sidebar { flex: 0 0 480px; padding-bottom: 24px; border-right: 1px solid #334155; } }
-        .sidebar::-webkit-scrollbar { width: 8px; }
-        .sidebar::-webkit-scrollbar-track { background: #0f172a; }
-        .sidebar::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
-
-        /* Prawy panel 3D - ZAWSZE WIDOCZNY, zajmuje resztę miejsca */
-        .preview-area { flex: 0 0 40vh; background: #020617; display: flex; justify-content: center; align-items: center; padding: 16px; border-bottom: 1px solid #334155; }
-        @media (min-width: 900px) { .preview-area { flex: 1; height: 100%; border-bottom: none; padding: 32px; } }
-
-        .canvas-wrapper { width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; }
-        canvas { background: #0b1120; border-radius: 14px; border: 1px solid #1e293b; box-shadow: 0 12px 32px rgba(0,0,0,0.6); width: 100% !important; height: 100% !important; object-fit: contain; outline: none; }
-
-        .section-title { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; margin: 24px 0 10px 4px; }
-        .section-title:first-child { margin-top: 0; }
-
-        .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 16px; margin-bottom: 12px; }
-        .card-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 0.9rem; }
-        
-        .val { color: #06b6d4; font-weight: 700; font-family: monospace; background: rgba(6, 182, 212, 0.1); padding: 2px 8px; border-radius: 6px; font-size: 0.88rem; }
-        .val-sm { font-size: 0.75rem; padding: 2px 6px; }
-
-        input[type="range"] { width: 100%; height: 6px; background: #334155; border-radius: 4px; accent-color: #06b6d4; cursor: pointer; outline: none; margin-bottom: 12px; }
-        select { width: 100%; background: #0f172a; color: #f8fafc; border: 1px solid #475569; padding: 8px; border-radius: 6px; outline: none; font-size: 0.85rem; cursor: pointer; margin-bottom: 12px; }
-        select:focus { border-color: #06b6d4; }
-
-        .btn-add { width: 100%; padding: 12px; background: rgba(6, 182, 212, 0.1); color: #06b6d4; border: 1px dashed #06b6d4; border-radius: 8px; font-weight: 600; font-size: 0.9rem; cursor: pointer; transition: 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; }
-        .btn-add:hover { background: rgba(6, 182, 212, 0.2); }
-
-        .hole-group { border-left: 4px solid #06b6d4; position: relative; padding-bottom: 4px; }
-        .btn-remove { position: absolute; top: 12px; right: 12px; background: rgba(239, 68, 68, 0.1); color: #ef4444; border: none; border-radius: 6px; padding: 4px 8px; font-size: 0.75rem; font-weight: bold; cursor: pointer; }
-        .btn-remove:hover { background: #ef4444; color: #fff; }
-
-        .action-bar { position: fixed; bottom: 0; left: 0; right: 0; background: rgba(30, 41, 59, 0.95); backdrop-filter: blur(8px); padding: 16px; border-top: 1px solid #334155; z-index: 100; }
-        @media (min-width: 900px) { .action-bar { position: static; background: transparent; border-top: none; padding: 16px 0 0 0; margin-top: auto; backdrop-filter: none; } }
-
-        button.export-btn { width: 100%; padding: 16px; background: #06b6d4; color: #0f172a; border: none; border-radius: 10px; font-weight: 700; font-size: 0.95rem; cursor: pointer; box-shadow: 0 4px 16px rgba(6, 182, 212, 0.25); transition: background 0.2s, transform 0.1s; display: flex; align-items: center; justify-content: center; gap: 8px; }
-        button.export-btn:hover { background: #0891b2; }
-        button.export-btn:active { transform: scale(0.98); }
-        
-        .hint-text { font-size: 0.75rem; color: #64748b; margin-top: -8px; margin-bottom: 12px; display: block; line-height: 1.4; }
-        
-        .telemetry { background: rgba(6, 182, 212, 0.05); border: 1px solid #06b6d4; border-radius: 8px; padding: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; }
-        .telemetry-item { display: flex; flex-direction: column; align-items: center; }
-        .telemetry-label { font-size: 0.7rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px; }
-        .telemetry-value { font-size: 1.1rem; color: #06b6d4; font-weight: 700; font-family: monospace; }
-        
-        .warning-box { background: rgba(245, 158, 11, 0.1); border: 1px solid #f59e0b; color: #fcd34d; font-size: 0.75rem; padding: 10px; border-radius: 8px; margin-bottom: 16px; line-height: 1.4; }
-    </style>
+    <title>Płytka z otworami – 3D Studio</title>
+    <link rel="stylesheet" href="../assets/style.css">
+    <link rel="stylesheet" href="../assets/generator.css">
     
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/STLExporter.js"></script>
+    <script src="../assets/three/three.min.js"></script>
+    <script src="../assets/three/OrbitControls.js"></script>
+    <script src="../assets/three/STLExporter.js"></script>
 </head>
 <body>
 
-    <header>
-        <h1>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><circle cx="15.5" cy="8.5" r="1.5"></circle><circle cx="8.5" cy="15.5" r="1.5"></circle><circle cx="15.5" cy="15.5" r="1.5"></circle></svg>
-            Kreator Płytek Konstrukcyjnych
-        </h1>
+    <header class="topbar">
+        <a class="back" href="../index.html"><span aria-hidden="true">←</span> Wszystkie projekty</a>
+        <h1>Płytka z otworami</h1>
     </header>
 
-    <div class="app-layout">
+    <main class="app-layout">
         
         <!-- Podgląd w HTML przeniesiony na górę dla responsywności mobilnej (flex-order) -->
         <div class="preview-area">
             <div class="canvas-wrapper">
-                <canvas id="canvas"></canvas>
+                <canvas id="canvas" role="img" aria-label="Podgląd: Płytka z otworami"></canvas>
             </div>
         </div>
 
@@ -145,7 +82,7 @@
                 </button>
             </div>
         </div>
-    </div>
+    </main>
 
 <script>
 let scene, camera, renderer, controls, mainGroup;
@@ -229,11 +166,11 @@ function updateHoleParam(id, param, value) {
                 let s = document.getElementById(`val-depth-${id}`);
                 if (group.depth >= currentT) {
                     s.innerText = 'NA WYLOT';
-                    s.style.color = '#ef4444';
+                    s.style.color = '#9a3412';
                     s.style.borderColor = 'currentColor';
                 } else {
                     s.innerText = group.depth.toFixed(1) + ' mm';
-                    s.style.color = '#f59e0b';
+                    s.style.color = '#0b5f59';
                     s.style.borderColor = 'currentColor';
                 }
             } else {
@@ -256,7 +193,7 @@ function renderHolesUI() {
         let html = `
         <div class="card hole-group">
             <button class="btn-remove" onclick="removeHoleGroup(${hg.id})">Usuń</button>
-            <div style="font-weight: bold; color: #06b6d4; margin-bottom: 12px;">Grupa Otworów #${index + 1}</div>
+            <div style="font-weight: bold; margin-bottom: 12px;">Grupa Otworów #${index + 1}</div>
             
             <div class="card-row"><span>Kształt otworu</span></div>
             <select onchange="updateHoleParam(${hg.id}, 'shape', this.value)">
@@ -281,13 +218,13 @@ function renderHolesUI() {
         }
 
         let isThrough = hg.depth >= currentT;
-        let depthColor = isThrough ? '#ef4444' : '#f59e0b';
+        let depthColor = isThrough ? '#9a3412' : '#0b5f59';
         let depthStr = isThrough ? "NA WYLOT" : hg.depth.toFixed(1) + " mm";
         
         html += `
             <div class="card-row" style="margin-top:8px;">
-                <span style="color:#06b6d4">Głębokość wiercenia</span>
-                <span id="val-depth-${hg.id}" class="val val-sm" style="background: rgba(0,0,0,0.2); color: ${depthColor}; border: 1px solid currentColor;">${depthStr}</span>
+                <span>Głębokość wiercenia</span>
+                <span id="val-depth-${hg.id}" class="val val-sm" style="background: transparent; color: ${depthColor}; border: 1px solid currentColor;">${depthStr}</span>
             </div>
             <input type="range" min="0.5" max="${currentT}" step="0.5" value="${hg.depth}" oninput="updateHoleParam(${hg.id}, 'depth', this.value)">
         `;
@@ -320,7 +257,7 @@ function renderHolesUI() {
 
         if (hg.pattern === 'grid') {
             html += `
-            <div style="background: rgba(0,0,0,0.2); padding: 10px; border-radius: 8px; margin-top: 8px;">
+            <div style="background: var(--sunken); padding: 10px; border-radius: 8px; margin-top: 8px;">
                 <div class="card-row"><span>Ilość kolumn (Oś X)</span><span id="val-gridX-${hg.id}" class="val val-sm">${hg.gridX}</span></div>
                 <input type="range" min="1" max="20" step="1" value="${hg.gridX}" oninput="updateHoleParam(${hg.id}, 'gridX', this.value)">
                 
@@ -345,7 +282,7 @@ function renderHolesUI() {
 function init3D() {
     const container = document.querySelector('.canvas-wrapper');
     scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x020617);
+    scene.background = new THREE.Color(0x1c2829);
 
     camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 2000);
     camera.position.set(100, -150, 150); 
@@ -360,7 +297,7 @@ function init3D() {
 
     scene.add(new THREE.AmbientLight(0xffffff, 0.4));
     
-    const dirLight1 = new THREE.DirectionalLight(0x06b6d4, 0.7);
+    const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.7);
     dirLight1.position.set(200, 200, 300).normalize();
     scene.add(dirLight1);
     
@@ -414,11 +351,11 @@ function updateModel() {
     document.getElementById('info-l').innerText = L.toFixed(1) + " mm";
     document.getElementById('info-h').innerText = T.toFixed(1) + " mm";
 
-    const matBase = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.2 });
+    const matBase = new THREE.MeshStandardMaterial({ color: 0xf08a3c, roughness: 0.5, metalness: 0.2 });
     
     // Specjalny offset poligonów, aby dno ślepych kieszeni nie migotało w podglądzie (Z-fighting fix)
     const matPlug = new THREE.MeshStandardMaterial({ 
-        color: 0x334155, roughness: 0.5, metalness: 0.2,
+        color: 0xf08a3c, roughness: 0.5, metalness: 0.2,
         polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
     });
     
@@ -469,10 +406,10 @@ function updateModel() {
             if (hg.depth < T - 0.05) {
                 const plugShape = new THREE.Shape();
                 if (hg.shape === 'round') {
-                    plugShape.absarc(pos.x, pos.y, hg.d / 2, 0, Math.PI * 2, false);
+                    plugShape.absarc(pos.x, pos.y, hg.d / 2 + Bev, 0, Math.PI * 2, false);
                 } else {
-                    const hw = hg.w / 2;
-                    const hh = hg.h / 2;
+                    const hw = hg.w / 2 + Bev;
+                    const hh = hg.h / 2 + Bev;
                     // Winding Order (Counter-Clockwise) dla bryły pełnej
                     plugShape.moveTo(pos.x - hw, pos.y - hh); // Bottom Left
                     plugShape.lineTo(pos.x + hw, pos.y - hh); // Bottom Right
@@ -481,10 +418,9 @@ function updateModel() {
                     plugShape.lineTo(pos.x - hw, pos.y - hh); // Close
                 }
                 
-                const plugHeight = (T - hg.depth) + 0.1;
+                const plugHeight = T - hg.depth;
                 const plugGeo = new THREE.ExtrudeGeometry(plugShape, { depth: plugHeight, bevelEnabled: false, curveSegments: 32 });
                 const plugMesh = new THREE.Mesh(plugGeo, matPlug);
-                plugMesh.position.z = -0.05; // Opad delikatnie w dół dla złączenia modeli
                 plugsGroup.add(plugMesh);
             }
         });
@@ -498,6 +434,7 @@ function updateModel() {
             depth: actualDepth, 
             bevelEnabled: bevelOn, 
             bevelSize: Bev, 
+            bevelOffset: -Bev, // faza wchodzi do środka, wymiary płytki i otworów zostają dokładne
             bevelThickness: Bev,
             bevelSegments: 3,
             curveSegments: 32
@@ -551,5 +488,6 @@ window.onload = () => {
     initUI();
 };
 </script>
+<script src="../assets/generator.js"></script>
 </body>
 </html>

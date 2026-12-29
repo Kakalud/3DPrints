@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Podgląd pliku STL – 3D Studio</title>
+    <link rel="stylesheet" href="assets/style.css">
+    <script src="assets/three/three.min.js"></script>
+    <script src="assets/three/STLLoader.js"></script>
+    <script src="assets/three/OrbitControls.js"></script>
+</head>
+<body>
+<header class="topbar">
+    <a class="back" href="index.html"><span aria-hidden="true">←</span> Wszystkie projekty</a>
+    <h1>Podgląd pliku STL</h1>
+</header>
+<main class="viewer">
+    <div class="viewer-stage" id="stage">
+        <canvas id="canvas" role="img" aria-label="Podgląd modelu 3D"></canvas>
+        <p class="viewer-empty" id="empty">Wybierz plik STL ze swojego urządzenia albo upuść go tutaj.</p>
+    </div>
+    <div class="viewer-bar">
+        <button class="button" id="pick" type="button">Wybierz plik</button>
+        <input class="visually-hidden" id="file" type="file" accept=".stl" tabindex="-1" aria-hidden="true">
+        <select id="models" aria-label="Gotowe modele" hidden><option value="">Gotowe modele…</option></select>
+        <p id="status" role="status">Obracaj palcem lub myszą, przybliżaj dwoma palcami lub kółkiem.</p>
+    </div>
+</main>
+<script>
+const stage = document.getElementById('stage');
+const status = document.getElementById('status');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1c2829);
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 10000);
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('canvas'), antialias: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x56686a, 0.8));
+const sun = new THREE.DirectionalLight(0xffffff, 0.6);
+sun.position.set(1, 2, 1.5);
+scene.add(sun);
+const material = new THREE.MeshStandardMaterial({ color: 0xf08a3c, roughness: 0.6, side: THREE.DoubleSide });
+let mesh, grid;
+
+function draw() { renderer.render(scene, camera); }
+controls.addEventListener('change', draw);
+new ResizeObserver(() => {
+    camera.aspect = stage.clientWidth / stage.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(stage.clientWidth, stage.clientHeight);
+    draw();
+}).observe(stage);
+
+function show(buffer, name) {
+    let geometry;
+    try {
+        geometry = new THREE.STLLoader().parse(buffer);
+        if (!geometry.attributes.position.count) throw new Error('pusty model');
+    } catch (err) {
+        status.textContent = 'Nie udało się odczytać pliku ' + name + '. Sprawdź, czy to plik STL.';
+        return;
+    }
+    geometry.rotateX(-Math.PI / 2); // w druku 3D oś Z jest w górę, w three.js oś Y
+    geometry.computeVertexNormals(); // część plików STL nie ma zapisanych normalnych
+    geometry.center();
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
+    const size = geometry.boundingBox.getSize(new THREE.Vector3());
+    const radius = geometry.boundingSphere.radius;
+    if (mesh) { scene.remove(mesh, grid); mesh.geometry.dispose(); }
+    mesh = new THREE.Mesh(geometry, material);
+    const cells = Math.ceil(radius * 3 / 10);
+    grid = new THREE.GridHelper(cells * 10, cells, 0x6d8082, 0x3a4b4d); // kratka co 10 mm
+    grid.position.y = -size.y / 2;
+    scene.add(mesh, grid);
+    camera.position.set(1, 0.8, 1.2).setLength(radius * 3.2);
+    controls.target.set(0, 0, 0);
+    controls.update();
+    draw();
+    document.getElementById('empty').hidden = true;
+    const mm = (n) => n.toLocaleString('pl-PL', { maximumFractionDigits: 1 });
+    status.textContent = name + ': ' + mm(size.x) + ' × ' + mm(size.z) + ' × ' + mm(size.y) + ' mm (szerokość × głębokość × wysokość)';
+}
+
+function open(file) { if (file) file.arrayBuffer().then((b) => show(b, file.name)); }
+const input = document.getElementById('file');
+document.getElementById('pick').onclick = () => input.click();
+input.onchange = () => { open(input.files[0]); input.value = ''; };
+stage.ondragover = (e) => { e.preventDefault(); stage.classList.add('drop'); };
+stage.ondragleave = () => stage.classList.remove('drop');
+stage.ondrop = (e) => { e.preventDefault(); stage.classList.remove('drop'); open(e.dataTransfer.files[0]); };
+
+// Pliki STL wgrane do folderu modele/ w repozytorium pojawiają się na liście same
+const models = document.getElementById('models');
+fetch('https://api.github.com/repos/Kakalud/3DPrints/contents/modele')
+    .then((r) => (r.ok ? r.json() : []))
+    .then((files) => {
+        files.filter((f) => /\.stl$/i.test(f.name)).forEach((f) => models.add(new Option(f.name, f.name)));
+        models.hidden = models.options.length < 2;
+    })
+    .catch(() => {});
+models.onchange = () => {
+    const name = models.value;
+    if (!name) return;
+    fetch('modele/' + encodeURIComponent(name))
+        .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+        .then((b) => show(b, name))
+        .catch(() => { status.textContent = 'Nie udało się pobrać modelu ' + name + '. Spróbuj ponownie.'; });
+};
+</script>
+</body>
+</html>

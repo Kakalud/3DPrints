@@ -3,306 +3,23 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kreator Rury 3D Pro</title>
-    <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-        body { 
-            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; 
-            background: #121214; 
-            color: #e4e4e7; 
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            overflow-x: hidden;
-        }
-
-        header { 
-            background: #18181b; 
-            padding: 14px 24px; 
-            border-bottom: 1px solid #27272a; 
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            z-index: 10;
-        }
-        header h1 { 
-            font-size: 1.15rem; 
-            color: #2dd4bf; 
-            font-weight: 700; 
-            display: flex; 
-            align-items: center; 
-            gap: 10px; 
-        }
-
-        .app-layout {
-            display: flex;
-            flex-direction: column;
-            flex: 1;
-        }
-
-        @media (min-width: 850px) {
-            .app-layout {
-                flex-direction: row;
-                height: calc(100vh - 53px);
-                overflow: hidden;
-            }
-        }
-
-        .sidebar-controls { 
-            padding: 20px 24px 100px 24px; 
-            background: #121214; 
-            flex: 1;
-        }
-
-        @media (min-width: 850px) {
-            .sidebar-controls {
-                width: 420px;
-                min-width: 420px;
-                max-width: 420px;
-                overflow-y: auto;
-                border-right: 1px solid #27272a;
-                padding: 24px;
-                padding-bottom: 24px;
-                display: flex;
-                flex-direction: column;
-            }
-        }
-
-        .preview-area { 
-            background: #09090b; 
-            padding: 20px; 
-            position: sticky; 
-            top: 53px; 
-            z-index: 5; 
-            border-bottom: 1px solid #27272a; 
-            display: flex; 
-            flex-direction: column;
-            justify-content: center; 
-            align-items: center;
-        }
-
-        @media (min-width: 850px) {
-            .preview-area {
-                flex: 1;
-                position: relative;
-                top: 0;
-                border-bottom: none;
-                padding: 32px;
-            }
-        }
-
-        .canvas-wrapper {
-            width: 100%;
-            max-width: 320px;
-            aspect-ratio: 1 / 1;
-            position: relative;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-        }
-
-        @media (min-width: 850px) {
-            .canvas-wrapper {
-                max-width: 620px;
-                max-height: 80vh;
-            }
-        }
-
-        canvas { 
-            background: #18181b; 
-            border-radius: 14px; 
-            border: 1px solid #27272a; 
-            width: 100%; 
-            height: 100%; 
-            display: block; 
-            box-shadow: 0 12px 32px rgba(0,0,0,0.5); 
-        }
-
-        .section-title { 
-            font-size: 0.78rem; 
-            font-weight: 700; 
-            text-transform: uppercase; 
-            letter-spacing: 0.06em; 
-            color: #71717a; 
-            margin: 20px 0 10px 4px; 
-        }
-        .section-title:first-child { margin-top: 0; }
-
-        .card { 
-            background: #18181b; 
-            border: 1px solid #27272a; 
-            border-radius: 12px; 
-            padding: 14px 16px; 
-            margin-bottom: 12px; 
-            transition: border-color 0.2s;
-        }
-        .card:hover { border-color: #3f3f46; }
-
-        .card-row { 
-            display: flex; 
-            justify-content: space-between; 
-            align-items: center; 
-            margin-bottom: 8px; 
-            font-size: 0.9rem; 
-        }
-        .card-row span:first-child { color: #d4d4d8; font-weight: 500; }
-        .val { 
-            color: #2dd4bf; 
-            font-weight: 700; 
-            font-family: monospace; 
-            background: rgba(45, 212, 191, 0.1); 
-            padding: 2px 8px; 
-            border-radius: 6px; 
-            font-size: 0.88rem;
-        }
-
-        input[type="range"] { 
-            width: 100%; 
-            height: 6px; 
-            background: #27272a; 
-            border-radius: 4px;
-            accent-color: #2dd4bf; 
-            cursor: pointer; 
-            outline: none;
-        }
-
-        .switch-card { display: flex; justify-content: space-between; align-items: center; }
-        .switch { position: relative; display: inline-block; width: 46px; height: 24px; }
-        .switch input { opacity: 0; width: 0; height: 0; }
-        .slider-switch { 
-            position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; 
-            background-color: #27272a; transition: .2s; border-radius: 24px; 
-        }
-        .slider-switch:before { 
-            position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; 
-            background-color: #a1a1aa; transition: .2s; border-radius: 50%; 
-        }
-        input:checked + .slider-switch { background-color: #2dd4bf; }
-        input:checked + .slider-switch:before { transform: translateX(22px); background-color: #09090b; }
-
-        .point-item { 
-            background: #27272a; 
-            border-radius: 8px; 
-            padding: 12px; 
-            margin-top: 10px; 
-            border: 1px solid #3f3f46; 
-        }
-        .point-header { 
-            display: flex; 
-            justify-content: space-between; 
-            align-items: center; 
-            margin-bottom: 10px; 
-            font-size: 0.85rem; 
-            font-weight: 600; 
-            color: #2dd4bf; 
-        }
-        .btn-del { 
-            background: #ef4444; 
-            color: white; 
-            border: none; 
-            padding: 4px 10px; 
-            border-radius: 6px; 
-            font-size: 0.75rem; 
-            cursor: pointer; 
-            font-weight: 600; 
-        }
-        .btn-add { 
-            width: 100%; 
-            padding: 12px; 
-            background: #18181b; 
-            color: #2dd4bf; 
-            border: 1px dashed #2dd4bf; 
-            border-radius: 10px; 
-            font-weight: 600; 
-            cursor: pointer; 
-            margin-top: 6px; 
-            transition: background 0.2s;
-        }
-        .btn-add:hover { background: rgba(45, 212, 191, 0.08); }
-
-        .action-bar { 
-            position: fixed; 
-            bottom: 0; 
-            left: 0; 
-            right: 0; 
-            background: rgba(24, 24, 27, 0.95); 
-            backdrop-filter: blur(8px); 
-            padding: 16px; 
-            border-top: 1px solid #27272a; 
-            z-index: 100; 
-        }
-
-        @media (min-width: 850px) {
-            .action-bar {
-                position: static;
-                background: transparent;
-                border-top: none;
-                padding: 16px 0 0 0;
-                margin-top: auto;
-                backdrop-filter: none;
-            }
-        }
-
-        .button-group {
-            display: flex;
-            gap: 10px;
-            width: 100%;
-        }
-
-        button.export-btn { 
-            flex: 2; 
-            padding: 16px; 
-            background: #2dd4bf; 
-            color: #09090b; 
-            border: none; 
-            border-radius: 10px; 
-            font-weight: 700; 
-            font-size: 0.95rem; 
-            cursor: pointer; 
-            box-shadow: 0 4px 16px rgba(45, 212, 191, 0.25); 
-            transition: background 0.2s, transform 0.1s;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-        }
-        button.export-btn:hover { background: #14b8a6; }
-        button.export-btn:active { transform: scale(0.98); }
-
-        button.json-btn {
-            flex: 1;
-            padding: 16px;
-            background: #27272a;
-            color: #2dd4bf;
-            border: 1px solid #3f3f46;
-            border-radius: 10px;
-            font-weight: 700;
-            font-size: 0.88rem;
-            cursor: pointer;
-            transition: background 0.2s;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-        }
-        button.json-btn:hover { background: #3f3f46; }
-    </style>
+    <title>Rury i tuleje – 3D Studio</title>
+    <link rel="stylesheet" href="../assets/style.css">
+    <link rel="stylesheet" href="../assets/generator.css">
 </head>
 <body>
 
-    <header>
-        <h1>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
-            Kreator Rury 3D Pro
-        </h1>
+    <header class="topbar">
+        <a class="back" href="../index.html"><span aria-hidden="true">←</span> Wszystkie projekty</a>
+        <h1>Rury i tuleje</h1>
     </header>
 
-    <div class="app-layout">
-        <div class="sidebar-controls">
+    <main class="app-layout">
+        <div class="sidebar">
             <div class="section-title">Podstawowe Wymiary</div>
             
             <div class="card">
-                <div class="card-row"><span>Wysokość całkowita (H)</span><span id="val-height" class="val">120 mm</span></div>
+                <div class="card-row"><span>Wysokość całkowita</span><span id="val-height" class="val">120 mm</span></div>
                 <input type="range" id="height" min="20" max="300" value="120">
             </div>
 
@@ -312,12 +29,12 @@
             </div>
 
             <div class="card">
-                <div class="card-row"><span>Promień dół (r_start)</span><span id="val-r1" class="val">20 mm</span></div>
+                <div class="card-row"><span>Promień na dole</span><span id="val-r1" class="val">20 mm</span></div>
                 <input type="range" id="r1" min="5" max="100" value="20">
             </div>
 
             <div class="card">
-                <div class="card-row"><span>Promień góra (r_end)</span><span id="val-r2" class="val">15 mm</span></div>
+                <div class="card-row"><span>Promień na górze</span><span id="val-r2" class="val">15 mm</span></div>
                 <input type="range" id="r2" min="5" max="100" value="15">
             </div>
 
@@ -353,11 +70,11 @@
                 <div class="button-group">
                     <button class="export-btn" id="btn-export">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                        STL
+                        Pobierz plik STL
                     </button>
                     <button class="json-btn" id="btn-json">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
-                        JSON
+                        Zapisz wymiary
                     </button>
                 </div>
             </div>
@@ -365,10 +82,10 @@
 
         <div class="preview-area">
             <div class="canvas-wrapper">
-                <canvas id="canvas"></canvas>
+                <canvas id="canvas" role="img" aria-label="Podgląd: Rury i tuleje"></canvas>
             </div>
         </div>
-    </div>
+    </main>
 
 <script>
 (function() {
@@ -509,21 +226,21 @@
             ctx.clearRect(0, 0, w, h);
 
             var cx = w / 2;
-            var bottomY = h - (40 * (w / 400));
+            var bottomY = h - (40 * (Math.min(w, h) / 400));
             
             var maxR = Math.max(r1, r2, 10);
             midPoints.forEach(function(p) { if(p.r > maxR) maxR = p.r; });
 
-            var scaleY = (h - (80 * (w / 400))) / Math.max(H, 10);
-            var scaleX = (w / 2 - (40 * (w / 400))) / maxR;
+            var scaleY = (h - (80 * (Math.min(w, h) / 400))) / Math.max(H, 10);
+            var scaleX = (w / 2 - (40 * (Math.min(w, h) / 400))) / maxR;
             var scale = Math.min(scaleY, scaleX);
 
-            ctx.strokeStyle = '#3f3f46';
-            ctx.lineWidth = 1.5 * (w / 400);
-            ctx.setLineDash([4 * (w / 400), 4 * (w / 400)]);
+            ctx.strokeStyle = '#6d8082';
+            ctx.lineWidth = 1.5 * (Math.min(w, h) / 400);
+            ctx.setLineDash([4 * (Math.min(w, h) / 400), 4 * (Math.min(w, h) / 400)]);
             ctx.beginPath();
-            ctx.moveTo(cx, bottomY + 20 * (w / 400));
-            ctx.lineTo(cx, bottomY - H * scale - 20 * (w / 400));
+            ctx.moveTo(cx, bottomY + 20 * (Math.min(w, h) / 400));
+            ctx.lineTo(cx, bottomY - H * scale - 20 * (Math.min(w, h) / 400));
             ctx.stroke();
             ctx.setLineDash([]);
 
@@ -557,9 +274,9 @@
             }
 
             function drawSide(dir) {
-                ctx.fillStyle = 'rgba(45, 212, 191, 0.22)';
-                ctx.strokeStyle = '#2dd4bf';
-                ctx.lineWidth = 2.5 * (w / 400);
+                ctx.fillStyle = 'rgba(240, 138, 60, 0.3)';
+                ctx.strokeStyle = '#f08a3c';
+                ctx.lineWidth = 2.5 * (Math.min(w, h) / 400);
                 ctx.beginPath();
                 ctx.moveTo(cx + dir * outerP[0].x, outerP[0].y);
                 for (var p = 0; p < outerP.length; p++) ctx.lineTo(cx + dir * outerP[p].x, outerP[p].y);
@@ -577,7 +294,7 @@
                 var py = bottomY - pz * scale;
                 var pr = getRadius(pz, H, r1, r2);
                 ctx.strokeStyle = 'rgba(255,255,255,0.2)';
-                ctx.setLineDash([3 * (w / 400), 3 * (w / 400)]);
+                ctx.setLineDash([3 * (Math.min(w, h) / 400), 3 * (Math.min(w, h) / 400)]);
                 ctx.beginPath();
                 ctx.moveTo(cx - pr * scale, py);
                 ctx.lineTo(cx + pr * scale, py);
@@ -608,8 +325,9 @@
             var triangles = [];
 
             function addQuad(p1, p2, p3, p4) {
-                triangles.push([p1, p2, p3]);
-                triangles.push([p1, p3, p4]);
+                // Kolejność wierzchołków daje normalne skierowane na zewnątrz bryły
+                triangles.push([p1, p3, p2]);
+                triangles.push([p1, p4, p3]);
             }
 
             var grid = [];
@@ -720,5 +438,6 @@
     });
 })();
 </script>
+<script src="../assets/generator.js"></script>
 </body>
 </html>
